@@ -5,23 +5,22 @@
   "checks": [
     {
       "id": "PROBE-001",
-      "title": "Control visual 1 (demo)",
-      "instruction": "[Agregar aquí la acción que debe realizar el operador.]",
-      "acceptance": "[Agregar aquí la condición visual que debe verificar.]",
+      "title": "Control sobre la punta (si aplica)",
+      "instruction": "Verificar que la punta radiopaca contenga 7 bolitas.",
       "image": "probe_001.png"
     },
     {
       "id": "PROBE-002",
-      "title": "Control visual 2 (demo)",
-      "instruction": "[Agregar aquí la acción que debe realizar el operador.]",
-      "acceptance": "[Agregar aquí la condición visual que debe verificar.]",
+      "title": "Ubicación del globo",
+      "instruction": "Verificar que el globo esté centrado con respecto a los orificios.",
+      "acceptance": "Todos los orificios están dentro del globo y la sonda no se curva dentro del globo.",
       "image": "probe_002.png"
     },
     {
       "id": "PROBE-003",
-      "title": "Control visual 3 (demo)",
-      "instruction": "[Agregar aquí la acción que debe realizar el operador.]",
-      "acceptance": "[Agregar aquí la condición visual que debe verificar.]",
+      "title": "Estado de los tails",
+      "instruction": "Intentar mover los tails y verificar que estén agarrados correctamente.",
+      "acceptance": "Los tails no quedan abiertos ni se deslizan por la sonda.",
       "image": "probe_003.png"
     }
   ]

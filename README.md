@@ -27,29 +27,32 @@ Elegí una familia y, en Preparación, el escenario **Aprobado**,
 el resultado **Cancelado**, iniciá cualquier escenario y tocá **Cancelar ensayo**. Las mediciones se expresan en unidades arbitrarias. Historial y
 Configuración aparecen como funciones pendientes.
 
-En Sondas, el automático y la inspección Point & Call comienzan juntos.
-Respondé cada control con **Confirmar control** o **Detecté una anomalía**.
+En Sondas y Sensores, la prueba de fugas y la inspección Point & Call comienzan juntos.
+Respondé cada control con **Conforme** o **No conforme**.
 La anomalía queda registrada y permite continuar al control siguiente. El
-resultado automático se conserva por separado y una anomalía impide la
-aprobación global. Si el automático termina primero, podés completar o cancelar
+resultado de la prueba de fugas se conserva por separado y una anomalía impide la
+aprobación global. Si la prueba de fugas termina primero, podés completar o cancelar
 la inspección pendiente. Las respuestas parciales quedan en memoria de sesión.
 
 ## Controles e imágenes de demostración
 
-Editá `docs/PROBE_VISUAL_CHECKS.md` y regenerá el JSON que usa la aplicación:
+Editá el Markdown del producto y regenerá el JSON que usa la aplicación:
 
 ```sh
 PYTHONPATH=src python scripts/export_visual_checks.py docs/PROBE_VISUAL_CHECKS.md src/leak_tester/assets/checks/probes.json
+PYTHONPATH=src python scripts/export_visual_checks.py --product sensors docs/SENSOR_VISUAL_CHECKS.md src/leak_tester/assets/checks/sensors.json
 ```
 
 El exportador conserva el orden del Markdown y valida los IDs, la versión y
 las referencias de imagen. Los títulos admiten hasta 60 caracteres y la
-instrucción y el criterio hasta 100 cada uno. Usá un nombre de archivo simple
+instrucción y el criterio hasta 100 cada uno. El campo de criterio separado es
+opcional si la instrucción ya incluye la condición a verificar. Usá un nombre de archivo simple
 con extensión para cada imagen.
 
 Para las tarjetas, colocá `probes.png`, `sensors.png` y `equipment.png` en
 `src/leak_tester/assets/products/`. Las imágenes de controles de Sondas van en
-`src/leak_tester/assets/checks/probes/`. Cuando una imagen falta o es inválida,
+`src/leak_tester/assets/checks/probes/` y las de Sensores en
+`src/leak_tester/assets/checks/sensors/`. Cuando una imagen falta o es inválida,
 la interfaz muestra un placeholder del mismo tamaño.
 
 ## Pruebas

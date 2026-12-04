@@ -8,7 +8,7 @@ from typing import Callable
 from PyQt5.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, pyqtSignal
 from PyQt5.QtGui import QImage, QImageReader, QPixmap, QResizeEvent
 from PyQt5.QtWidgets import (
-    QApplication, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
+    QApplication, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from ..config import Product
@@ -69,7 +69,11 @@ class ReadAsset(QRunnable):
                     image = reader.read()
         except (OSError, RuntimeError):
             pass
-        self.signals.loaded.emit(self.request, image)
+        try:
+            self.signals.loaded.emit(self.request, image)
+        except RuntimeError:
+            # Qt can destroy the signal object during application shutdown.
+            pass
 
 
 class AssetImage(QLabel):
@@ -135,39 +139,83 @@ def allow_long_word_wrap(text: str) -> str:
 class InspectionSlide(QWidget):
     responded = pyqtSignal(str, object)
 
-    def __init__(self) -> None:
+    def __init__(self, cancel: Callable[[], None]) -> None:
         super().__init__()
         self._check_id = ""
         self._unlock = QTimer(self)
         self._unlock.setSingleShot(True)
         self._unlock.setTimerType(Qt.PreciseTimer)
         self._unlock.timeout.connect(self._enable_answers)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        self._grid = QGridLayout(self)
+        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._grid.setHorizontalSpacing(12)
+        self._grid.setVerticalSpacing(6)
         self.title = label("", "stage")
-        layout.addWidget(self.title)
         self.image = AssetImage()
         self.instruction = label("", "checkCopy")
         self.acceptance = label("", "checkCopy")
-        copy = QVBoxLayout()
+        self._copy = QWidget()
+        self._copy.setProperty("role", "inspectionCopy")
+        copy = QVBoxLayout(self._copy)
+        copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(4)
         for paragraph in (self.instruction, self.acceptance):
             paragraph.setAlignment(Qt.AlignTop | Qt.AlignLeft)
             copy.addWidget(paragraph, 1)
-        content = QHBoxLayout()
-        content.setSpacing(12)
-        content.addWidget(self.image, 6)
-        content.addLayout(copy, 5)
-        layout.addLayout(content, 1)
-        self.confirm = button("Confirmar control", lambda: self._respond(Response.CONFIRMED), "primary")
-        self.anomaly = button("Detecté una anomalía", lambda: self._respond(Response.ANOMALY))
+
+        self.confirm = button("Conforme", lambda: self._respond(Response.CONFIRMED), "conforming")
+        self.anomaly = button("No conforme", lambda: self._respond(Response.ANOMALY), "nonconforming")
+        self._actions = QWidget()
+        self._cancel = button("Cancelar ensayo", cancel, "danger")
+        self._buttons = QGridLayout(self._actions)
+        self._buttons.setContentsMargins(0, 0, 0, 0)
+        self._buttons.setSpacing(6)
+        self._buttons.setColumnStretch(0, 1)
+        self._buttons.setColumnStretch(1, 1)
+        self._buttons.setSpacing(6)
+        self._actions.setLayout(self._buttons)
+        self._arrange(expanded=True)
+
+    def _arrange(self, expanded: bool) -> None:
+        grid = self._grid
+        for widget in (self.title, self.image, self._copy, self._actions):
+            grid.removeWidget(widget)
+        self._buttons.addWidget(self.confirm, 0, 0)
+        self._buttons.addWidget(self.anomaly, 0, 1)
+        if expanded:
+            grid.addWidget(self.image, 0, 0, 3, 1)
+            grid.addWidget(self.title, 0, 1)
+            grid.addWidget(self._copy, 1, 1)
+            grid.addWidget(self._actions, 2, 1)
+            self._buttons.addWidget(self._cancel, 1, 0, 1, 2)
+            self._buttons.setColumnStretch(2, 0)
+            grid.setColumnStretch(0, 2)
+            grid.setColumnStretch(1, 1)
+        else:
+            grid.addWidget(self.title, 0, 0, 1, 2)
+            grid.addWidget(self.image, 1, 0)
+            grid.addWidget(self._copy, 1, 1)
+            grid.addWidget(self._actions, 2, 0, 1, 2)
+            self._buttons.addWidget(self._cancel, 0, 2)
+            self._buttons.setColumnStretch(2, 1)
+            grid.setColumnStretch(0, 6)
+            grid.setColumnStretch(1, 5)
+        grid.setRowStretch(1, 1)
 
     def show_check(self, product: str, check: Check, position: int, total: int) -> None:
         self._check_id = check.id
         self.title.setText(f"Control {position} de {total} · {allow_long_word_wrap(check.title)}")
         self.image.load(("checks", product, check.image), f"Imagen del control {position}")
         self.instruction.setText(f"Instrucción · {allow_long_word_wrap(check.instruction)}")
-        self.acceptance.setText(f"Criterio visual · {allow_long_word_wrap(check.acceptance)}")
+        self.acceptance.setVisible(check.acceptance is not None)
+        self.acceptance.setText(
+            f"Criterio visual · {allow_long_word_wrap(check.acceptance)}" if check.acceptance else ""
+        )
+        # Reserve two rows of 48 px actions in the sidebar at 800 × 480.
+        paragraphs = (self.title, self.instruction, self.acceptance) if check.acceptance else (
+            self.title, self.instruction
+        )
+        self._arrange(expanded=sum(paragraph.heightForWidth(230) for paragraph in paragraphs) <= 190)
 
     def reset(self) -> None:
         self._unlock.stop()

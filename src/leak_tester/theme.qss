@@ -54,3 +54,13 @@ QFrame[role="panel"] QLabel[role="asset"] {
 }
 QPushButton[role="primary"]:disabled { color: #b5c1cd; background: #222e3a; }
 QLabel[role="checkCopy"] { font-size: 15px; }
+QPushButton[role="conforming"] { color: #ffffff; background: #1c6e3e; font-weight: bold; }
+QPushButton[role="conforming"]:pressed { background: #155731; }
+QPushButton[role="nonconforming"] { color: #ffffff; background: #a23039; font-weight: bold; }
+QPushButton[role="nonconforming"]:pressed { background: #802630; }
+QPushButton[role="conforming"]:disabled, QPushButton[role="nonconforming"]:disabled {
+    color: #b5c1cd;
+    background: #222e3a;
+}
+QWidget[role="inspectionCopy"] { background: transparent; }
+QPushButton[role="conforming"], QPushButton[role="nonconforming"] { padding: 0 4px; }

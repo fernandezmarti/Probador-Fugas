@@ -29,7 +29,7 @@ class DemoClock:
 
 
 def click(qtbot, page, text):
-    control = next(button for button in page.findChildren(QPushButton) if button.text() == text)
+    control = next(button for button in page.findChildren(QPushButton) if button.text() == text and button.isVisible())
     qtbot.mouseClick(control, Qt.LeftButton)
 
 
@@ -76,14 +76,13 @@ def test_cancel_and_navigation(qtbot, window, product):
     assert window.stack.currentWidget() is window.home
 
 
-@pytest.mark.parametrize("product", PRODUCTS[1:])
 @pytest.mark.parametrize("scenario, expected", [
     (Scenario.PASS, Outcome.PASSED),
     (Scenario.FAIL, Outcome.FAILED),
     (Scenario.ERROR, Outcome.ERROR),
 ])
-def test_automatic_only(qtbot, window, product, scenario, expected):
-    start(qtbot, window, product, scenario)
+def test_automatic_only(qtbot, window, scenario, expected):
+    start(qtbot, window, "Equipos", scenario)
     assert not window.inspection_slide.isVisible()
     advance(window, TOTAL_MS)
     assert window.stack.currentWidget() is window.result
@@ -115,6 +114,8 @@ def test_inspection_order_and_anomaly(qtbot, window, automatic_first, anomaly, s
     assert session.records[0].response is (Response.ANOMALY if anomaly else Response.CONFIRMED)
     assert not window.controller.respond(session.records[0].check_id, Response.CONFIRMED)
     assert slide.title.text().startswith("Control 2 de 3")
+    assert slide.acceptance.isVisible()
+    assert "orificios" in slide.acceptance.text()
     for _ in session.checklist.checks[1:]:
         qtbot.waitUntil(slide.confirm.isEnabled)
         qtbot.mouseClick(slide.confirm, Qt.LeftButton)
@@ -130,8 +131,9 @@ def test_inspection_order_and_anomaly(qtbot, window, automatic_first, anomaly, s
 
 
 @pytest.mark.parametrize("after_automatic, error", [(False, True), (False, False), (True, False)])
-def test_interrupted_inspection_keeps_records(qtbot, window, after_automatic, error):
-    start(qtbot, window, PRODUCTS[0], Scenario.ERROR if error else Scenario.PASS)
+@pytest.mark.parametrize("product", PRODUCTS[:2])
+def test_interrupted_inspection_keeps_records(qtbot, window, product, after_automatic, error):
+    start(qtbot, window, product, Scenario.ERROR if error else Scenario.PASS)
     qtbot.mouseClick(window.inspection_slide.confirm, Qt.LeftButton)
     if after_automatic or error:
         advance(window, TOTAL_MS)
@@ -145,8 +147,12 @@ def test_interrupted_inspection_keeps_records(qtbot, window, after_automatic, er
 
 
 def test_invalid_configuration_blocks_only_its_product(qtbot, monkeypatch):
+    from leak_tester.inspection import load_check_list
+
     def invalid(product):
-        raise ValueError("ID repetido")
+        if product == "probes":
+            raise ValueError("ID repetido")
+        return load_check_list(product)
 
     monkeypatch.setattr("leak_tester.ui.window.load_check_list", invalid)
     window = Window(Controller())
@@ -197,7 +203,26 @@ def test_layout_at_800x480_with_long_copy(qtbot, window):
                       window.inspection_slide.acceptance):
             assert label.height() >= label.heightForWidth(label.width())
         for control in window.running.findChildren(QPushButton):
-            assert control.isVisible() and control.height() >= 48
-            assert window.running.rect().contains(control.geometry())
+            if control.isVisible():
+                assert control.height() >= 48
+                origin = control.mapTo(window.running, control.rect().topLeft())
+                assert window.running.rect().contains(control.rect().translated(origin))
     finally:
         app.setStyleSheet(previous)
+
+
+def test_sensor_inspection_without_separate_acceptance(qtbot, window):
+    start(qtbot, window, "Sensores")
+    slide = window.inspection_slide
+    assert "Integridad del transductor" in slide.title.text()
+    assert not slide.acceptance.isVisible()
+    advance(window, TOTAL_MS)
+    assert window.controller.session.outcome is None
+    qtbot.mouseClick(slide.confirm, Qt.LeftButton)
+    assert "Polaridad de las mangueras" in slide.title.text()
+    assert "manguera transparente" in slide.instruction.text()
+    assert not slide.acceptance.isVisible()
+    qtbot.waitUntil(slide.anomaly.isEnabled)
+    qtbot.mouseClick(slide.anomaly, Qt.LeftButton)
+    assert window.controller.session.outcome is Outcome.FAILED
+    assert "1/2 confirmados" in window.result_summary.text()

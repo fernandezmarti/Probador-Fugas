@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from importlib.resources import files
+from typing import Optional
 
 
 @dataclass(frozen=True)
@@ -13,8 +14,8 @@ class Check:
     id: str
     title: str
     instruction: str
-    acceptance: str
     image: str
+    acceptance: Optional[str] = None
 
 
 class Response(Enum):
@@ -47,11 +48,14 @@ def parse_check_list(data: object, product: str) -> CheckList:
         raise ValueError("La lista debe incluir al menos un control.")
     checks = []
     seen = set()
+    required = {"id", "title", "instruction", "image"}
     for position, entry in enumerate(entries, 1):
-        if not isinstance(entry, dict) or set(entry) != {"id", "title", "instruction", "acceptance", "image"}:
+        if not isinstance(entry, dict) or not required <= entry.keys() <= required | {"acceptance"}:
             raise ValueError(f"Campos inválidos en el control {position}.")
         for field, limit in (("id", 40), ("title", 60), ("instruction", 100),
                              ("acceptance", 100), ("image", 120)):
+            if field == "acceptance" and field not in entry:
+                continue
             value = entry[field]
             if (not isinstance(value, str) or not value.strip() or len(value) > limit
                     or not value.isprintable()):

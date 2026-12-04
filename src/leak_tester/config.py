@@ -23,7 +23,7 @@ class Product:
 
 PROFILES = (
     Product("probes", "Sondas", "probes.png", visual_checks=True),
-    Product("sensors", "Sensores", "sensors.png"),
+    Product("sensors", "Sensores", "sensors.png", visual_checks=True),
     Product("equipment", "Equipos", "equipment.png"),
 )
 PRODUCTS = tuple(product.name for product in PROFILES)

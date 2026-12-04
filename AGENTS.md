@@ -6,7 +6,7 @@ Desarrollar un dispositivo de prueba de fugas para sondas, sensores y equipos. E
 ## Hardware y restricciones
 - Raspberry Pi 3 Model B, 1 GB RAM, Raspberry Pi OS; versión y arquitectura a verificar en destino.
 - Pantalla táctil capacitiva de 7 pulgadas, resolución 800 × 480.
-- Una bomba y cinco válvulas; topología neumática, tipo de válvulas, GPIO, sensores, unidades, límites y secuencias pendientes de definición.
+- Una bomba y cinco válvulas accionadas con relés; topología neumática, tipo de válvulas, GPIO, sensores, unidades, límites y secuencias pendientes de definición.
 - Posibilidad de utilizar a futuro lectores NFC y/o de codigos de barra.
 - Funcionamiento local y offline. No exigir Chromium, servicios cloud ni aceleración gráfica.
 
@@ -105,3 +105,18 @@ No crear capas vacías o abstracciones complejas sin necesidad; ajustar estructu
 - Always use the latest saved version of relevant documents.
 - Keep documentation synchronized with implementation.
 - Do not modify approved requirements without user approval.
+
+## UI and visual inspection documentation
+
+- Consult docs/UI_DESIGN.md before implementing
+  or modifying any user interface component.
+- Use docs/PROBE_VISUAL_CHECKS.md as the source
+  of truth for probe visual inspection controls.
+- Do not hardcode individual inspection slides.
+- Support dynamic inspection sequences.
+- Use image placeholders when assets are missing.
+- Do not invent real inspection requirements.
+- Keep automatic testing and visual inspection
+  independent and non-blocking.
+- Do not modify approved inspection criteria
+  without explicit user approval.

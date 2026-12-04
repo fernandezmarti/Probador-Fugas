@@ -114,14 +114,14 @@ class Window(QMainWindow):
         automatic.addWidget(self.metrics, 3)
         automatic.addWidget(self.progress, 1)
         layout.addLayout(automatic)
-        self.inspection_slide = InspectionSlide()
+        self.inspection_slide = InspectionSlide(self.controller.cancel)
         self.inspection_slide.responded.connect(self.controller.respond)
         layout.addWidget(self.inspection_slide, 1)
         self.run_summary = label("", "stage")
         self.run_summary.setAlignment(Qt.AlignCenter)
         layout.addWidget(self.run_summary, 1)
-        cancel = button("Cancelar ensayo", self.controller.cancel, "danger")
-        layout.addLayout(row(self.inspection_slide.confirm, self.inspection_slide.anomaly, cancel))
+        self.cancel_automatic = button("Cancelar ensayo", self.controller.cancel, "danger")
+        layout.addWidget(self.cancel_automatic)
 
     def _build_result(self) -> None:
         self.result, layout = self._page("Resultado del ensayo")
@@ -188,20 +188,19 @@ class Window(QMainWindow):
         name = next((profile.name for profile in PROFILES if profile.key == session.product), session.product)
         self.system_status.setText("Ensayo activo" if session.automatic is None else "Inspección pendiente")
         status = "Ensayo en curso" if session.automatic is None else (
-            "Ensayo automático finalizado · Inspección pendiente"
+            "Prueba de fugas finalizada · Inspección pendiente"
         )
         self.run_title.setText(f"{name} | {status}")
         check = session.current_check
         self.inspection_slide.setVisible(check is not None)
-        self.inspection_slide.confirm.setVisible(check is not None)
-        self.inspection_slide.anomaly.setVisible(check is not None)
+        self.cancel_automatic.setVisible(check is None)
         self.run_summary.setVisible(check is None)
         if check is not None and check.id != self._displayed_check:
             self._displayed_check = check.id
             self.inspection_slide.show_check(session.product, check, len(session.records) + 1,
                                              len(session.checklist.checks))
         if check is None:
-            summary = "Inspección visual completada" if session.checklist else "Ensayo automático en curso"
+            summary = "Inspección visual completada" if session.checklist else "Prueba de fugas en curso"
             self.run_summary.setText(summary)
         self.stack.setCurrentWidget(self.running)
 
@@ -225,7 +224,7 @@ class Window(QMainWindow):
                        f" · {session.anomalies} {anomaly_label}")
         sample = session.sample
         self.result_summary.setText(
-            f"Ensayo automático · {session.automatic.value}\n"
+            f"Prueba de fugas · {session.automatic.value}\n"
             f"Inspección visual · {visual}\n"
             f"Última medición simulada · {sample.reading:.1f} {UNIT} en {sample.elapsed_ms / 1000:.1f} s"
         )

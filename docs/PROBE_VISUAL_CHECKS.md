@@ -1,6 +1,6 @@
 # Sondas — Controles visuales Point & Call
 
-Este archivo es la fuente editable de la secuencia de inspección. Los siguientes tres controles son placeholders exclusivamente para probar la interfaz; no representan requisitos de inspección reales. Reemplazarlos por los controles aprobados antes de cualquier uso real.
+Este archivo es la fuente editable de la secuencia de inspección. Los controles de esta lista se usan en simulación.
 
 ## Metadatos
 
@@ -10,24 +10,23 @@ Este archivo es la fuente editable de la secuencia de inspección. Los siguiente
 
 ## Formato
 
-Cada encabezado de nivel 3 identifica un control. El orden de aparición determina el orden de las slides. Usar IDs únicos y estables. Mantener los nombres de campo siguientes para que el exportador pueda validar el documento. Las rutas de imagen son relativas a `assets/checks/probes/` del paquete de aplicación. Si todavía no existe la imagen, mantener el nombre previsto; el software mostrará un placeholder en demo. No agregar valores técnicos ficticios.
+Cada encabezado de nivel 3 identifica un control. El orden de aparición determina el orden de las slides. Usar IDs únicos y estables. Mantener los nombres de campo siguientes para que el exportador pueda validar el documento. Las rutas de imagen son relativas a `assets/checks/probes/` del paquete de aplicación. Si todavía no existe la imagen, mantener el nombre previsto; el software mostrará un placeholder en demo. Si la instrucción incluye la condición que se debe verificar, se puede omitir `Acceptance`. No agregar valores técnicos ficticios.
 
 ## Controles
 
 ### PROBE-001
-- Title: Control visual 1 (demo)
-- Instruction: [Agregar aquí la acción que debe realizar el operador.]
-- Acceptance: [Agregar aquí la condición visual que debe verificar.]
+- Title: Control sobre la punta (si aplica)
+- Instruction: Verificar que la punta radiopaca contenga 7 bolitas.
 - Image: probe_001.png
 
 ### PROBE-002
-- Title: Control visual 2 (demo)
-- Instruction: [Agregar aquí la acción que debe realizar el operador.]
-- Acceptance: [Agregar aquí la condición visual que debe verificar.]
+- Title: Ubicación del globo
+- Instruction: Verificar que el globo esté centrado con respecto a los orificios.
+- Acceptance: Todos los orificios están dentro del globo y la sonda no se curva dentro del globo.
 - Image: probe_002.png
 
 ### PROBE-003
-- Title: Control visual 3 (demo)
-- Instruction: [Agregar aquí la acción que debe realizar el operador.]
-- Acceptance: [Agregar aquí la condición visual que debe verificar.]
+- Title: Estado de los tails
+- Instruction: Intentar mover los tails y verificar que estén agarrados correctamente.
+- Acceptance: Los tails no quedan abiertos ni se deslizan por la sonda.
 - Image: probe_003.png

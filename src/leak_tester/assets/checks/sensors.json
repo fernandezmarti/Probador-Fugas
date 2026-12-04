@@ -1,0 +1,19 @@
+{
+  "product": "sensors",
+  "version": "0.1-demo",
+  "status": "demo",
+  "checks": [
+    {
+      "id": "SENSOR-001",
+      "title": "Integridad del transductor.",
+      "instruction": "Verificar que el transductor no esté rajado.",
+      "image": "sensor_001.png"
+    },
+    {
+      "id": "SENSOR-002",
+      "title": "Polaridad de las mangueras.",
+      "instruction": "Verificar que el luer macho esté conectado a la manguera transparente y el hembra, a la azul.",
+      "image": "sensor_002.png"
+    }
+  ]
+}

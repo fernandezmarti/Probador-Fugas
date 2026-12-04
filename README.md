@@ -13,7 +13,6 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[test]'
 python -m leak_tester --window --size 800x480
-python -m leak_tester --window --size 700x480
 python -m leak_tester --fullscreen
 ```
 
@@ -25,9 +24,33 @@ dependencias, la GUI funciona sin conexión.
 
 Elegí una familia y, en Preparación, el escenario **Aprobado**,
 **Rechazado** o **Error**. Podés generar un ID demo con un toque. Para ver
-el resultado **Cancelado**, iniciá cualquier escenario y tocá **Cancelar ensayo
-demo**. Las mediciones se expresan en unidades arbitrarias. Historial y
+el resultado **Cancelado**, iniciá cualquier escenario y tocá **Cancelar ensayo**. Las mediciones se expresan en unidades arbitrarias. Historial y
 Configuración aparecen como funciones pendientes.
+
+En Sondas, el automático y la inspección Point & Call comienzan juntos.
+Respondé cada control con **Confirmar control** o **Detecté una anomalía**.
+La anomalía queda registrada y permite continuar al control siguiente. El
+resultado automático se conserva por separado y una anomalía impide la
+aprobación global. Si el automático termina primero, podés completar o cancelar
+la inspección pendiente. Las respuestas parciales quedan en memoria de sesión.
+
+## Controles e imágenes de demostración
+
+Editá `docs/PROBE_VISUAL_CHECKS.md` y regenerá el JSON que usa la aplicación:
+
+```sh
+PYTHONPATH=src python scripts/export_visual_checks.py docs/PROBE_VISUAL_CHECKS.md src/leak_tester/assets/checks/probes.json
+```
+
+El exportador conserva el orden del Markdown y valida los IDs, la versión y
+las referencias de imagen. Los títulos admiten hasta 60 caracteres y la
+instrucción y el criterio hasta 100 cada uno. Usá un nombre de archivo simple
+con extensión para cada imagen.
+
+Para las tarjetas, colocá `probes.png`, `sensors.png` y `equipment.png` en
+`src/leak_tester/assets/products/`. Las imágenes de controles de Sondas van en
+`src/leak_tester/assets/checks/probes/`. Cuando una imagen falta o es inválida,
+la interfaz muestra un placeholder del mismo tamaño.
 
 ## Pruebas
 
@@ -43,7 +66,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -p test_trial.py -v
 ```
 
 Las pruebas offscreen verifican el comportamiento de la interfaz. La revisión
-visual comprueba las cuatro pantallas y sus controles a 800 × 480 y 700 × 480.
+visual comprueba las cuatro pantallas y sus controles a 800 × 480.
 
 ## Raspberry Pi 3 Model B
 

@@ -15,4 +15,4 @@ test = ["pytest>=7", "pytest-qt>=4"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-leak_tester = ["theme.qss"]
+leak_tester = ["theme.qss", "assets/products/*", "assets/checks/*.json", "assets/checks/*/*"]

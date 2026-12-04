@@ -45,3 +45,12 @@ QProgressBar {
     font-weight: bold;
 }
 QProgressBar::chunk { background: #326a65; border-radius: 6px; }
+QLabel[role="cardTitle"] { font-size: 21px; font-weight: bold; }
+QFrame[role="panel"] QLabel[role="asset"] {
+    background: #17222d;
+    border: 1px solid #61788b;
+    border-radius: 6px;
+    color: #c2d3e0;
+}
+QPushButton[role="primary"]:disabled { color: #b5c1cd; background: #222e3a; }
+QLabel[role="checkCopy"] { font-size: 15px; }

@@ -1,14 +1,23 @@
 # Arquitectura de la fase 1
 
-La ventana muestra cuatro vistas dentro de un QStackedWidget. Preparación
-reutiliza el mismo formulario para los tres perfiles de config.py. El estilo
-se aplica desde theme.qss.
+La ventana usa un QStackedWidget con Inicio, Preparación, Ejecución y
+Resultado. Los perfiles de config.py comparten las pantallas. La vista de
+Ejecución presenta un control visual o un resumen de progreso, con una franja
+de estado automático y cancelación comunes. ProductCard, AssetImage e
+InspectionSlide se reutilizan mediante los perfiles y la lista de controles.
+Un worker lee y decodifica las imágenes, y la interfaz conserva el placeholder
+mientras recibe la imagen de la solicitud vigente. El estilo se aplica desde
+theme.qss.
 
-El controlador recibe un escenario e inicia una instancia de Trial.
-Un QTimer pide muestras al simulador usando el tiempo monotónico transcurrido
-y publica por señales las muestras y el resultado final. El dominio valida
-las transiciones. Cancelar termina el ensayo activo y detiene el temporizador.
-El simulador es determinista en función del escenario y del tiempo.
+El controlador mantiene una sesión de ensayo. Un QTimer toma muestras
+deterministas usando tiempo monotónico. El operador responde al control activo
+por señal y cada respuesta se guarda con ID y fecha UTC. Una breve pausa,
+según el intervalo de doble clic de Qt, protege los botones de respuesta al
+cambiar de control. El temporizador del automático se detiene al emitir su
+resultado y la sesión espera las respuestas restantes. Un error automático
+o una cancelación finalizan la sesión y conservan las respuestas parciales.
 
-La sesión conserva únicamente los datos necesarios para mostrar el resultado
-actual. La fase 1 usa lecturas y etapas ficticias, sin acceso a hardware.
+El JSON empaquetado se regenera desde la fuente Markdown y se valida
+antes de habilitar el inicio. Los resultados automáticos y visuales se
+conservan en memoria con el identificador de sesión y la versión de la lista.
+Toda la ejecución usa mediciones, etapas y controles de demostración.

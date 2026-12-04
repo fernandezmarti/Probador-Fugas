@@ -1,0 +1,28 @@
+{
+  "product": "probes",
+  "version": "0.1-demo",
+  "status": "demo",
+  "checks": [
+    {
+      "id": "PROBE-001",
+      "title": "Control visual 1 (demo)",
+      "instruction": "[Agregar aquí la acción que debe realizar el operador.]",
+      "acceptance": "[Agregar aquí la condición visual que debe verificar.]",
+      "image": "probe_001.png"
+    },
+    {
+      "id": "PROBE-002",
+      "title": "Control visual 2 (demo)",
+      "instruction": "[Agregar aquí la acción que debe realizar el operador.]",
+      "acceptance": "[Agregar aquí la condición visual que debe verificar.]",
+      "image": "probe_002.png"
+    },
+    {
+      "id": "PROBE-003",
+      "title": "Control visual 3 (demo)",
+      "instruction": "[Agregar aquí la acción que debe realizar el operador.]",
+      "acceptance": "[Agregar aquí la condición visual que debe verificar.]",
+      "image": "probe_003.png"
+    }
+  ]
+}

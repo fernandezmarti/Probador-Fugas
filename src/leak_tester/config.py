@@ -13,7 +13,20 @@ class Stage:
             raise ValueError("Invalid demonstration stage")
 
 
-PRODUCTS = ("Sondas", "Sensores", "Equipos")
+@dataclass(frozen=True)
+class Product:
+    key: str
+    name: str
+    image: str
+    visual_checks: bool = False
+
+
+PROFILES = (
+    Product("probes", "Sondas", "probes.png", visual_checks=True),
+    Product("sensors", "Sensores", "sensors.png"),
+    Product("equipment", "Equipos", "equipment.png"),
+)
+PRODUCTS = tuple(product.name for product in PROFILES)
 PROTOCOL_NAME = "Protocolo demo"
 UNIT = "u.a."
 STAGES = (

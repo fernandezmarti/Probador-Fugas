@@ -1,15 +1,31 @@
+from dataclasses import replace
+from importlib.resources import files
+
 import pytest
 
 pytest.importorskip("PyQt5")
 pytest.importorskip("pytestqt")
 
 from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import QPushButton
+from PyQt5.QtGui import QPixmap
+from PyQt5.QtWidgets import QApplication, QPushButton
 
 from leak_tester.application import Controller
-from leak_tester.config import PRODUCTS
+from leak_tester.config import PRODUCTS, TOTAL_MS
 from leak_tester.domain import Outcome, Scenario
+from leak_tester.inspection import Response
+from leak_tester.ui.widgets import AssetImage, ProductCard
 from leak_tester.ui.window import Window
+
+
+class DemoClock:
+    elapsed_ms = 0
+
+    def start(self):
+        self.elapsed_ms = 0
+
+    def elapsed(self):
+        return self.elapsed_ms
 
 
 def click(qtbot, page, text):
@@ -17,22 +33,38 @@ def click(qtbot, page, text):
     qtbot.mouseClick(control, Qt.LeftButton)
 
 
-@pytest.mark.parametrize("product", PRODUCTS)
-def test_product_flow(qtbot, product):
+@pytest.fixture
+def window(qtbot):
     window = Window(Controller())
+    window.controller._clock = DemoClock()
     qtbot.addWidget(window)
+    window.resize(800, 480)
     window.show()
-    click(qtbot, window.home, product)
+    return window
+
+
+def start(qtbot, window, product, scenario=Scenario.PASS):
+    card = next(card for card in window.home.findChildren(ProductCard) if card.accessibleName() == product)
+    qtbot.mouseClick(card, Qt.LeftButton)
     assert window.stack.currentWidget() is window.preparation
     assert window.product.currentText() == product
+    window.scenario.setCurrentIndex(window.scenario.findData(scenario))
     click(qtbot, window.preparation, "Generar ID demo")
     click(qtbot, window.preparation, "Iniciar ensayo")
     assert window.stack.currentWidget() is window.running
     assert not window.controller.start(Scenario.ERROR)
 
-    with qtbot.waitSignal(window.controller.finished, timeout=500) as result:
-        click(qtbot, window.running, "Cancelar ensayo demo")
 
+def advance(window, elapsed):
+    window.controller._clock.elapsed_ms = elapsed
+    window.controller._advance()
+
+
+@pytest.mark.parametrize("product", PRODUCTS)
+def test_cancel_and_navigation(qtbot, window, product):
+    start(qtbot, window, product)
+    with qtbot.waitSignal(window.controller.finished, timeout=500) as result:
+        click(qtbot, window.running, "Cancelar ensayo")
     assert result.args == [Outcome.CANCELLED]
     assert window.stack.currentWidget() is window.result
     assert "0001" in window.details.text()
@@ -44,19 +76,128 @@ def test_product_flow(qtbot, product):
     assert window.stack.currentWidget() is window.home
 
 
+@pytest.mark.parametrize("product", PRODUCTS[1:])
 @pytest.mark.parametrize("scenario, expected", [
     (Scenario.PASS, Outcome.PASSED),
     (Scenario.FAIL, Outcome.FAILED),
     (Scenario.ERROR, Outcome.ERROR),
 ])
-def test_timed_result(qtbot, scenario, expected):
+def test_automatic_only(qtbot, window, product, scenario, expected):
+    start(qtbot, window, product, scenario)
+    assert not window.inspection_slide.isVisible()
+    advance(window, TOTAL_MS)
+    assert window.stack.currentWidget() is window.result
+    assert window.controller.session.outcome is expected
+    assert "No aplicable" in window.result_summary.text()
+
+
+@pytest.mark.parametrize("automatic_first, anomaly, scenario, expected", [
+    (True, False, Scenario.PASS, Outcome.PASSED),
+    (False, True, Scenario.PASS, Outcome.FAILED),
+    (True, False, Scenario.FAIL, Outcome.FAILED),
+])
+def test_inspection_order_and_anomaly(qtbot, window, automatic_first, anomaly, scenario, expected):
+    start(qtbot, window, PRODUCTS[0], scenario)
+    session = window.controller.session
+    slide = window.inspection_slide
+    assert slide.title.text().startswith("Control 1 de 3")
+    assert slide.image.text() == "Imagen del control 1"
+    if automatic_first:
+        advance(window, TOTAL_MS)
+        assert "Inspección pendiente" in window.run_title.text()
+        assert not window.controller._timer.isActive()
+        assert window.controller.active
+        assert session.outcome is None
+    qtbot.mouseClick(slide.anomaly if anomaly else slide.confirm, Qt.LeftButton)
+    qtbot.mouseClick(slide.confirm, Qt.LeftButton)
+    assert len(session.records) == 1
+    assert session.records[0].timestamp.tzinfo is not None
+    assert session.records[0].response is (Response.ANOMALY if anomaly else Response.CONFIRMED)
+    assert not window.controller.respond(session.records[0].check_id, Response.CONFIRMED)
+    assert slide.title.text().startswith("Control 2 de 3")
+    for _ in session.checklist.checks[1:]:
+        qtbot.waitUntil(slide.confirm.isEnabled)
+        qtbot.mouseClick(slide.confirm, Qt.LeftButton)
+    if not automatic_first:
+        assert window.run_summary.text() == "Inspección visual completada"
+        assert window.controller._timer.isActive()
+        assert session.outcome is None
+        advance(window, TOTAL_MS)
+    assert window.stack.currentWidget() is window.result
+    assert session.outcome is expected
+    assert session.anomalies == int(anomaly)
+    assert ("No conforme" in window.result_summary.text()) is anomaly
+
+
+@pytest.mark.parametrize("after_automatic, error", [(False, True), (False, False), (True, False)])
+def test_interrupted_inspection_keeps_records(qtbot, window, after_automatic, error):
+    start(qtbot, window, PRODUCTS[0], Scenario.ERROR if error else Scenario.PASS)
+    qtbot.mouseClick(window.inspection_slide.confirm, Qt.LeftButton)
+    if after_automatic or error:
+        advance(window, TOTAL_MS)
+    if not error:
+        click(qtbot, window.running, "Cancelar ensayo")
+    session = window.controller.completed[-1]
+    assert session.outcome is (Outcome.ERROR if error else Outcome.CANCELLED)
+    assert session.automatic is (Outcome.PASSED if after_automatic else session.outcome)
+    assert len(session.records) == 1
+    assert "Interrumpida" in window.result_summary.text()
+
+
+def test_invalid_configuration_blocks_only_its_product(qtbot, monkeypatch):
+    def invalid(product):
+        raise ValueError("ID repetido")
+
+    monkeypatch.setattr("leak_tester.ui.window.load_check_list", invalid)
     window = Window(Controller())
     qtbot.addWidget(window)
-    window.show()
-    click(qtbot, window.home, PRODUCTS[0])
-    window.scenario.setCurrentIndex(window.scenario.findData(scenario))
-    with qtbot.waitSignal(window.controller.finished, timeout=10000) as result:
-        click(qtbot, window.preparation, "Iniciar ensayo")
-    assert result.args == [expected]
-    assert window.stack.currentWidget() is window.result
-    assert window.outcome.text() == expected.value
+    window._prepare(PRODUCTS[0])
+    assert not window.start_button.isEnabled()
+    assert "ID repetido" in window.preparation_status.text()
+    window._start()
+    assert window.controller.session is None
+    window.product.setCurrentText(PRODUCTS[1])
+    assert window.start_button.isEnabled()
+
+
+def test_photos_keep_placeholder_geometry(qtbot, window, tmp_path, monkeypatch):
+    root = tmp_path / "assets" / "products"
+    root.mkdir(parents=True)
+    monkeypatch.setattr("leak_tester.ui.widgets.files", lambda _: tmp_path)
+    image = window.home.findChildren(AssetImage)[0]
+    geometry = image.geometry()
+    for width, height in [(300, 100), (100, 300)]:
+        photo = QPixmap(width, height)
+        photo.fill(Qt.cyan)
+        assert photo.save(str(root / "photo.png"))
+        image.load(("products", "photo.png"), "Imagen de sondas")
+        assert image.geometry() == geometry
+        qtbot.waitUntil(lambda: image.pixmap() is not None and not image.pixmap().isNull())
+        pixmap = image.pixmap()
+        assert abs(pixmap.width() / pixmap.height() - width / height) < 0.05
+    (root / "photo.png").write_bytes(b"invalid")
+    image.load(("products", "photo.png"), "Imagen de sondas")
+    assert image.text() == "Imagen de sondas"
+    assert image.geometry() == geometry
+
+
+def test_layout_at_800x480_with_long_copy(qtbot, window):
+    app = QApplication.instance()
+    previous = app.styleSheet()
+    app.setStyleSheet(files("leak_tester").joinpath("theme.qss").read_text(encoding="utf-8"))
+    try:
+        checklist = window._checklists["probes"]
+        check = replace(checklist.checks[0], title="W" * 60, instruction="W" * 100, acceptance="W" * 100)
+        window._checklists["probes"] = replace(checklist, checks=(check,))
+        start(qtbot, window, PRODUCTS[0])
+        advance(window, TOTAL_MS)
+        app.processEvents()
+        assert (window.width(), window.height()) == (800, 480)
+        for label in (window.inspection_slide.title, window.inspection_slide.instruction,
+                      window.inspection_slide.acceptance):
+            assert label.height() >= label.heightForWidth(label.width())
+        for control in window.running.findChildren(QPushButton):
+            assert control.isVisible() and control.height() >= 48
+            assert window.running.rect().contains(control.geometry())
+    finally:
+        app.setStyleSheet(previous)

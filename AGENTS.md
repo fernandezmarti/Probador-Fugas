@@ -20,7 +20,7 @@ Desarrollar un dispositivo de prueba de fugas para sondas, sensores y equipos. E
 ## Fase 1: GUI simulada
 - Inicio: selección de Sondas, Sensores, Equipos; estado del sistema, acceso a historial/configuración (pueden ser placeholders explícitos).
 - Preparación: selección de producto, identificador opcional de demostración, protocolo demo, instrucciones, botón iniciar y volver.
-- Ejecución: etapa, tiempo, medición simulada, gráfico si es viable, progreso, cancelar. Las etapas son ejemplos, no especificaciones físicas.
+- Ejecución: etapa, tiempo, medición simulada, por ahora sin gráfico, progreso, cancelar. Las etapas son ejemplos, no especificaciones físicas.
 - Resultado: aprobado/rechazado/cancelado/error de simulación claramente distinguibles; nuevo ensayo y volver.
 - Simulador determinista o con semilla configurable para éxito, fallo y error; cancelación en cualquier etapa activa; no guardar resultados demo como resultados reales.
 - No habilitar mantenimiento físico. Indicar siempre SIMULACIÓN de forma prominente.
@@ -28,7 +28,7 @@ Desarrollar un dispositivo de prueba de fugas para sondas, sensores y equipos. E
 ## UX
 - Estética de instrumento industrial/médico moderno, tema oscuro inicial, alto contraste, tipografía legible, unidades visibles.
 - Objetivos táctiles de al menos 48 px lógicos cuando sea viable; evitar scroll en vistas principales; no depender de hover, clic derecho ni teclado físico. Si se requiere ingreso de ID, proporcionar teclado en pantalla o alternativa táctil.
-- Fullscreen en dispositivo; modo ventana de tamaño configurable en escritorio. Verificar visualmente 700×480 y 800×480, sin clipping. No asumir equivalencia entre píxel lógico y físico.
+- Fullscreen en dispositivo; modo ventana de tamaño configurable en escritorio. Resolucion de 800×480, sin clipping. No asumir equivalencia entre píxel lógico y físico.
 - Estados no comunicados solo por color; evitar animaciones pesadas. Deshabilitar doble inicio y acciones incompatibles durante ensayo.
 
 ## Seguridad y límites
@@ -93,3 +93,15 @@ No crear capas vacías o abstracciones complejas sin necesidad; ajustar estructu
 - Never use destructive Git commands without
   explicit approval.
 - Maintain a proper .gitignore file.
+
+## Project documentation
+
+- Consult REQUIREMENTS.md for functional requirements.
+- Consult ARCHITECTURE.md for software architecture.
+- Consult HARDWARE.md when working with physical components.
+- Consult UI_DESIGN.md when modifying the user interface.
+- Consult ROADMAP.md when planning new features.
+- Record significant technical decisions in DECISIONS.md.
+- Always use the latest saved version of relevant documents.
+- Keep documentation synchronized with implementation.
+- Do not modify approved requirements without user approval.

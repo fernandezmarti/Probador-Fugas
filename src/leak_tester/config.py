@@ -1,0 +1,24 @@
+"""Illustrative demonstration profiles."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Stage:
+    label: str
+    duration_ms: int
+
+    def __post_init__(self) -> None:
+        if not self.label.strip() or self.duration_ms <= 0:
+            raise ValueError("Invalid demonstration stage")
+
+
+PRODUCTS = ("Sondas", "Sensores", "Equipos")
+PROTOCOL_NAME = "Protocolo demo"
+UNIT = "u.a."
+STAGES = (
+    Stage("Preparación virtual", 2000),
+    Stage("Medición simulada", 4000),
+    Stage("Evaluación demo", 2000),
+)
+TOTAL_MS = sum(stage.duration_ms for stage in STAGES)

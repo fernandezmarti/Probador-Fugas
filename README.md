@@ -1,0 +1,66 @@
+# Probador de fugas
+
+Interfaz táctil en español para ensayos simulados de Sondas, Sensores y Equipos.
+La aplicación funciona localmente y la cabecera muestra **SIMULACIÓN** en todo
+el recorrido. Los resultados demo son ilustrativos y quedan en memoria.
+
+## Escritorio
+
+Con Python 3.9 o posterior, desde la raíz del repositorio:
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[test]'
+python -m leak_tester --window --size 800x480
+python -m leak_tester --window --size 700x480
+python -m leak_tester --fullscreen
+```
+
+En Windows, activar con `.venv\Scripts\activate` y usar `python` para crear
+el entorno si `python3` no está disponible. Una vez instaladas las
+dependencias, la GUI funciona sin conexión.
+
+## Ensayos demo
+
+Elegí una familia y, en Preparación, el escenario **Aprobado**,
+**Rechazado** o **Error**. Podés generar un ID demo con un toque. Para ver
+el resultado **Cancelado**, iniciá cualquier escenario y tocá **Cancelar ensayo
+demo**. Las mediciones se expresan en unidades arbitrarias. Historial y
+Configuración aparecen como funciones pendientes.
+
+## Pruebas
+
+```sh
+python -m pytest -q
+QT_QPA_PLATFORM=offscreen python -m pytest -q
+```
+
+Para ejecutar solo las pruebas de dominio y simulador sin dependencias:
+
+```sh
+PYTHONPATH=src python3 -m unittest discover -s tests -p test_trial.py -v
+```
+
+Las pruebas offscreen verifican el comportamiento de la interfaz. La revisión
+visual comprueba las cuatro pantallas y sus controles a 800 × 480 y 700 × 480.
+
+## Raspberry Pi 3 Model B
+
+Verificar en destino la versión y arquitectura de Raspberry Pi OS
+(`cat /etc/os-release`, `dpkg --print-architecture`), la versión de Python
+y la disponibilidad de `python3-pyqt5` y `python3-setuptools` en el sistema.
+Para evitar compilar PyQt5 en la Pi, usar los paquetes de la distribución.
+Si están disponibles, instalar esos paquetes y `python3-venv` antes de crear
+el entorno. Confirmar setuptools 64 o posterior para la instalación editable.
+
+```sh
+python3 -m venv --system-site-packages .venv
+source .venv/bin/activate
+python -m pip install --no-build-isolation --no-deps -e .
+python -m leak_tester --fullscreen
+```
+
+La ejecución en la Pi, la escala efectiva y la interacción táctil
+quedan pendientes de comprobar en el equipo. La demo no está validada para
+liberación de productos ni uso clínico.

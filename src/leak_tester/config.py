@@ -26,6 +26,9 @@ PROFILES = (
     Product("sensors", "Sensores", "sensors.png", visual_checks=True),
     Product("equipment", "Equipos", "equipment.png"),
 )
+PROBE_MODELS = ("BA-A-SEMI", "BA-006-SEMI", "BA-012-SEMI")
+EQUIPMENT_MODELS = ("Gr/GrH", "GrE", "GrT/GrE Plus")
+MODELS_BY_PRODUCT = {"probes": PROBE_MODELS, "equipment": EQUIPMENT_MODELS}
 PRODUCTS = tuple(product.name for product in PROFILES)
 PROTOCOL_NAME = "Protocolo demo"
 UNIT = "u.a."

@@ -1,7 +1,7 @@
 # Arquitectura de la fase 1
 
-La ventana usa un QStackedWidget con Inicio, Preparación, Ejecución y
-Resultado. Los perfiles de config.py comparten las pantallas. La vista de
+La ventana usa un QStackedWidget con Inicio, Selección de modelo,
+Preparación, Ejecución y Resultado. Los perfiles de config.py comparten las pantallas. La vista de
 Ejecución presenta un control visual o un resumen de progreso, con una franja
 de estado automático y cancelación comunes. ProductCard, AssetImage e
 InspectionSlide se reutilizan mediante los perfiles y la lista de controles.

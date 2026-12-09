@@ -11,7 +11,7 @@ from PyQt5.QtGui import QPixmap
 from PyQt5.QtWidgets import QApplication, QPushButton
 
 from leak_tester.application import Controller
-from leak_tester.config import PRODUCTS, TOTAL_MS
+from leak_tester.config import EQUIPMENT_MODELS, MODELS_BY_PRODUCT, PROBE_MODELS, PRODUCTS, TOTAL_MS
 from leak_tester.domain import Outcome, Scenario
 from leak_tester.inspection import Response
 from leak_tester.ui.widgets import AssetImage, ProductCard
@@ -43,9 +43,17 @@ def window(qtbot):
     return window
 
 
-def start(qtbot, window, product, scenario=Scenario.PASS):
+def start(qtbot, window, product, scenario=Scenario.PASS, model=None):
     card = next(card for card in window.home.findChildren(ProductCard) if card.accessibleName() == product)
     qtbot.mouseClick(card, Qt.LeftButton)
+    menu = window.stack.currentWidget()
+    if menu in window.model_menus.values():
+        cards = menu.findChildren(ProductCard)
+        model = model or cards[0].accessibleName()
+        card = next(card for card in cards
+                    if card.accessibleName() == model)
+        qtbot.mouseClick(card, Qt.LeftButton)
+        assert model in window.model_label.text()
     assert window.stack.currentWidget() is window.preparation
     assert window.product.currentText() == product
     window.scenario.setCurrentIndex(window.scenario.findData(scenario))
@@ -72,8 +80,39 @@ def test_cancel_and_navigation(qtbot, window, product):
     assert window.stack.currentWidget() is window.preparation
     assert window.product.currentText() == product
     assert "sin asignar" in window.identifier.text()
-    click(qtbot, window.preparation, "Volver al inicio")
+    menu = window.model_menus.get(window.product.currentData())
+    if menu is not None:
+        click(qtbot, window.preparation, "Volver a modelos")
+        assert window.stack.currentWidget() is menu
+        click(qtbot, menu, "Volver al inicio")
+    else:
+        click(qtbot, window.preparation, "Volver al inicio")
     assert window.stack.currentWidget() is window.home
+
+
+@pytest.mark.parametrize("product, model", [
+    *(("Sondas", model) for model in PROBE_MODELS),
+    *(("Equipos", model) for model in EQUIPMENT_MODELS),
+])
+def test_model_is_recorded_and_retained(qtbot, window, product, model):
+    start(qtbot, window, product, model=model)
+    assert window.controller.session.model == model
+    assert model in window.run_title.text()
+    click(qtbot, window.running, "Cancelar ensayo")
+    assert model in window.details.text()
+    click(qtbot, window.result, "Nuevo ensayo")
+    assert model in window.model_label.text()
+
+
+@pytest.mark.parametrize("product", ["Sondas", "Equipos"])
+def test_switching_family_during_preparation_opens_models(qtbot, window, product):
+    window._prepare("Sensores")
+    window.product.setCurrentText(product)
+    key = window.product.currentData()
+    menu = window.model_menus[key]
+    assert window.stack.currentWidget() is menu
+    assert [card.accessibleName() for card in menu.findChildren(ProductCard)] == list(MODELS_BY_PRODUCT[key])
+    assert not window.start_button.isEnabled()
 
 
 @pytest.mark.parametrize("scenario, expected", [
@@ -157,7 +196,7 @@ def test_invalid_configuration_blocks_only_its_product(qtbot, monkeypatch):
     monkeypatch.setattr("leak_tester.ui.window.load_check_list", invalid)
     window = Window(Controller())
     qtbot.addWidget(window)
-    window._prepare(PRODUCTS[0])
+    window._prepare(PRODUCTS[0], PROBE_MODELS[0])
     assert not window.start_button.isEnabled()
     assert "ID repetido" in window.preparation_status.text()
     window._start()

@@ -1,5 +1,9 @@
 # Decisiones técnicas
 
+- El menú de Sondas identifica los modelos BA-A-SEMI, BA-006-SEMI y
+  BA-012-SEMI. Los tres usan el mismo protocolo y la misma lista de controles
+  de Sondas en simulación. El modelo se registra en la sesión demo.
+
 - El Markdown de controles es la fuente editable. El JSON validado y
   empaquetado permite ejecutar la aplicación instalada sin el repositorio.
 - En la demo, una anomalía cuenta como respuesta individual y permite

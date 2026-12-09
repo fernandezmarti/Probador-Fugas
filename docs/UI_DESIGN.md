@@ -19,6 +19,8 @@ Estado: propuesta inicial para implementar en simulación. Complementa AGENTS.md
 - Si la imagen no existe o es inválida, mostrar placeholder del mismo tamaño; no provocar excepciones ni cambios de layout.
 - Pie: Historial y Configuración (placeholders explícitos si aún no están implementados).
 
+Sondas y Equipos abren un menú de modelos con las mismas tarjetas táctiles y un botón para volver al inicio. En Equipos las opciones son Gr/GrH, GrE y GrT/GrE Plus. El modelo elegido se muestra en la preparación, ejecución y resultado.
+
 ## 3. Preparación del ensayo
 - Mostrar producto seleccionado, identificación opcional en demo, protocolo de demostración e instrucciones de conexión.
 - Botones Volver e Iniciar ensayo. Evitar doble inicio y bloquear acciones incompatibles.

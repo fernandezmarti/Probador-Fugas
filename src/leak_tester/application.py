@@ -23,6 +23,8 @@ class Session:
     outcome: Optional[Outcome] = None
     sample: Optional[Sample] = None
 
+    model: str = ""
+
     @property
     def current_check(self) -> Optional[Check]:
         if self.checklist and len(self.records) < len(self.checklist.checks):
@@ -56,10 +58,10 @@ class Controller(QObject):
         return self.session is not None and self.session.outcome is None
 
     def start(self, scenario: Scenario, product: str = "", identifier: str = "",
-              checklist: Optional[CheckList] = None) -> bool:
+              checklist: Optional[CheckList] = None, *, model: str = "") -> bool:
         if self.active:
             return False
-        self.session = Session(uuid4().hex, product, identifier, checklist)
+        self.session = Session(uuid4().hex, product, identifier, checklist, model=model)
         self._trial = Trial()
         self._trial.start()
         self._scenario = scenario

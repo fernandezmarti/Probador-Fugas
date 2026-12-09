@@ -113,16 +113,19 @@ class AssetImage(QLabel):
 
 
 class ProductCard(QPushButton):
-    def __init__(self, product: Product) -> None:
+    def __init__(self, product: Product, model: str = "") -> None:
         super().__init__()
         self.setProperty("role", "product")
-        self.setAccessibleName(product.name)
+        name = model or product.name
+        self.setAccessibleName(name)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
         image = AssetImage()
-        image.load(("products", product.image), f"Imagen de {product.name.lower()}")
-        title = label(product.name, "cardTitle")
+        # Model labels may contain slashes that are unsuitable for asset filenames.
+        filename = f"{model.replace('/', '-').replace(' ', '-')}.png" if model else product.image
+        image.load(("products", filename), f"Imagen de {model or product.name.lower()}")
+        title = label(name, "cardTitle")
         title.setAlignment(Qt.AlignCenter)
         for child in (image, title):
             child.setAttribute(Qt.WA_TransparentForMouseEvents)

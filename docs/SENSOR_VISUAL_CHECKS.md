@@ -26,5 +26,10 @@ relativo a `assets/checks/sensors/`.
 
 ### SENSOR-002
 - Title: Polaridad de las mangueras.
-- Instruction: Verificar que el luer macho esté conectado a la manguera transparente y el hembra, a la azul.
+- Instruction: Verificar: manguera azul del lado marcado "UP" y manguera transparente del lado opuesto.
 - Image: sensor_002.png
+
+### SENSOR-003
+- Title: Polaridad de las terminales luer.
+- Instruction: Verificar que el luer macho esté conectado a la manguera transparente y el hembra, a la azul.
+- Image: sensor_003.png

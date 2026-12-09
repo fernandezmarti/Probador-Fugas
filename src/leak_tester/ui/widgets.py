@@ -87,8 +87,10 @@ class AssetImage(QLabel):
         self.setMinimumSize(100, 96)
         self._source = QPixmap()
         self._request = 0
+        self._fill_width = False
 
-    def load(self, parts: tuple[str, ...], placeholder: str) -> None:
+    def load(self, parts: tuple[str, ...], placeholder: str, *, fill_width: bool = False) -> None:
+        self._fill_width = fill_width
         self._source = QPixmap()
         self._request += 1
         self.setAccessibleName(placeholder)
@@ -103,9 +105,18 @@ class AssetImage(QLabel):
             self._fit()
 
     def _fit(self) -> None:
-        if not self._source.isNull():
-            self.setPixmap(self._source.scaled(self.contentsRect().size(), Qt.KeepAspectRatio,
-                                               Qt.SmoothTransformation))
+        size = self.contentsRect().size()
+        if self._source.isNull() or size.isEmpty():
+            return
+        if self._fill_width:
+            width = max(1, round(size.width() * 0.9))
+            pixmap = self._source.scaledToWidth(width, Qt.SmoothTransformation)
+            if pixmap.height() > size.height():
+                top = (pixmap.height() - size.height()) // 2
+                pixmap = pixmap.copy(0, top, width, size.height())
+        else:
+            pixmap = self._source.scaled(size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        self.setPixmap(pixmap)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
@@ -208,7 +219,8 @@ class InspectionSlide(QWidget):
     def show_check(self, product: str, check: Check, position: int, total: int) -> None:
         self._check_id = check.id
         self.title.setText(f"Control {position} de {total} · {allow_long_word_wrap(check.title)}")
-        self.image.load(("checks", product, check.image), f"Imagen del control {position}")
+        self.image.load(("checks", product, check.image), f"Imagen del control {position}",
+                        fill_width=product == "probes")
         self.instruction.setText(f"Instrucción · {allow_long_word_wrap(check.instruction)}")
         self.acceptance.setVisible(check.acceptance is not None)
         self.acceptance.setText(

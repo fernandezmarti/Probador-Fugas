@@ -8,6 +8,8 @@ from enum import Enum
 from importlib.resources import files
 from typing import Optional
 
+from .config import MODELS_BY_PRODUCT
+
 
 @dataclass(frozen=True)
 class Check:
@@ -37,7 +39,7 @@ class CheckList:
     checks: tuple[Check, ...]
 
 
-def parse_check_list(data: object, product: str) -> CheckList:
+def parse_check_list(data: object, product: str, model: str = "") -> CheckList:
     if not isinstance(data, dict) or data.get("product") != product or data.get("status") != "demo":
         raise ValueError("El producto o el estado demo de la lista es inválido.")
     version = data.get("version")
@@ -48,10 +50,15 @@ def parse_check_list(data: object, product: str) -> CheckList:
         raise ValueError("La lista debe incluir al menos un control.")
     checks = []
     seen = set()
+    models = MODELS_BY_PRODUCT.get(product, ())
+    if model and model not in models:
+        raise ValueError("El modelo de la lista es inválido.")
     required = {"id", "title", "instruction", "image"}
     for position, entry in enumerate(entries, 1):
-        if not isinstance(entry, dict) or not required <= entry.keys() <= required | {"acceptance"}:
+        if not isinstance(entry, dict) or not required <= entry.keys() <= required | {"acceptance", "model"}:
             raise ValueError(f"Campos inválidos en el control {position}.")
+        if "model" in entry and entry["model"] not in models:
+            raise ValueError(f"Modelo inválido en el control {position}.")
         for field, limit in (("id", 40), ("title", 60), ("instruction", 100),
                              ("acceptance", 100), ("image", 120)):
             if field == "acceptance" and field not in entry:
@@ -64,15 +71,18 @@ def parse_check_list(data: object, product: str) -> CheckList:
             raise ValueError(f"ID inválido o repetido en el control {position}.")
         if not re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9]+", entry["image"]):
             raise ValueError(f"Nombre de imagen inválido en el control {position}.")
-        checks.append(Check(**entry))
         seen.add(entry["id"])
+        if not model or entry.get("model", model) == model:
+            checks.append(Check(**{field: value for field, value in entry.items() if field != "model"}))
+    if not checks:
+        raise ValueError(f"La lista debe incluir al menos un control para {model}.")
     return CheckList(product, version, tuple(checks))
 
 
-def load_check_list(product: str) -> CheckList:
+def load_check_list(product: str, model: str = "") -> CheckList:
     resource = files("leak_tester").joinpath("assets").joinpath("checks").joinpath(f"{product}.json")
     try:
         data = json.loads(resource.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         raise ValueError("No se pudo leer la lista demo de controles.") from error
-    return parse_check_list(data, product)
+    return parse_check_list(data, product, model)

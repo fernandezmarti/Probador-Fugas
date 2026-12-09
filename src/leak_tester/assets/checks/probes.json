@@ -1,13 +1,21 @@
 {
   "product": "probes",
-  "version": "0.1-demo",
+  "version": "0.2-demo",
   "status": "demo",
   "checks": [
     {
       "id": "PROBE-001",
-      "title": "Control sobre la punta (si aplica)",
+      "model": "BA-A-SEMI",
+      "title": "Control sobre la punta",
       "instruction": "Verificar que la punta radiopaca contenga 7 bolitas.",
       "image": "probe_001.png"
+    },
+    {
+      "id": "PROBE-004",
+      "model": "BA-012-SEMI",
+      "title": "Control sobre la punta",
+      "instruction": "Verificar que la punta radiopaca contenga 5 bolitas.",
+      "image": "probe_004.png"
     },
     {
       "id": "PROBE-002",

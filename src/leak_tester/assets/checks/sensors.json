@@ -12,8 +12,14 @@
     {
       "id": "SENSOR-002",
       "title": "Polaridad de las mangueras.",
-      "instruction": "Verificar que el luer macho esté conectado a la manguera transparente y el hembra, a la azul.",
+      "instruction": "Verificar: manguera azul del lado marcado \"UP\" y manguera transparente del lado opuesto.",
       "image": "sensor_002.png"
+    },
+    {
+      "id": "SENSOR-003",
+      "title": "Polaridad de las terminales luer.",
+      "instruction": "Verificar que el luer macho esté conectado a la manguera transparente y el hembra, a la azul.",
+      "image": "sensor_003.png"
     }
   ]
 }

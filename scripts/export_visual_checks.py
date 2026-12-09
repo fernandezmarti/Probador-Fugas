@@ -5,6 +5,7 @@ import json
 import re
 from pathlib import Path
 
+from leak_tester.config import MODELS_BY_PRODUCT
 from leak_tester.inspection import parse_check_list
 
 
@@ -30,7 +31,8 @@ def export(source: Path, destination: Path, product: str) -> None:
     if set(metadata) != {"product", "version", "status"}:
         raise ValueError("La sección Metadatos debe definir Product, Version y Status.")
     data = {**metadata, "checks": checks}
-    parse_check_list(data, product)
+    for model in MODELS_BY_PRODUCT.get(product, ("",)):
+        parse_check_list(data, product, model)
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 

@@ -104,6 +104,29 @@ def test_model_is_recorded_and_retained(qtbot, window, product, model):
     assert model in window.model_label.text()
 
 
+@pytest.mark.parametrize("model, bolitas", [
+    ("BA-A-SEMI", 7),
+    ("BA-012-SEMI", 5),
+    ("BA-006-SEMI", None),
+])
+def test_probe_tip_control_by_model(qtbot, window, model, bolitas):
+    start(qtbot, window, "Sondas", model=model)
+    slide = window.inspection_slide
+    outcome = window.controller.session
+    advance(window, TOTAL_MS)
+    if bolitas is not None:
+        assert slide.title.text().startswith("Control 1 de 3")
+        assert f"{bolitas} bolitas" in slide.instruction.text()
+        qtbot.mouseClick(slide.confirm, Qt.LeftButton)
+    else:
+        assert slide.title.text().startswith("Control 1 de 2")
+    for title in ("Ubicación del globo", "Estado de los tails"):
+        assert title in slide.title.text()
+        qtbot.waitUntil(slide.confirm.isEnabled)
+        qtbot.mouseClick(slide.confirm, Qt.LeftButton)
+    assert outcome.outcome is Outcome.PASSED
+
+
 @pytest.mark.parametrize("product", ["Sondas", "Equipos"])
 def test_switching_family_during_preparation_opens_models(qtbot, window, product):
     window._prepare("Sensores")
@@ -188,10 +211,10 @@ def test_interrupted_inspection_keeps_records(qtbot, window, product, after_auto
 def test_invalid_configuration_blocks_only_its_product(qtbot, monkeypatch):
     from leak_tester.inspection import load_check_list
 
-    def invalid(product):
+    def invalid(product, model=""):
         if product == "probes":
             raise ValueError("ID repetido")
-        return load_check_list(product)
+        return load_check_list(product, model)
 
     monkeypatch.setattr("leak_tester.ui.window.load_check_list", invalid)
     window = Window(Controller())
@@ -231,9 +254,10 @@ def test_layout_at_800x480_with_long_copy(qtbot, window):
     previous = app.styleSheet()
     app.setStyleSheet(files("leak_tester").joinpath("theme.qss").read_text(encoding="utf-8"))
     try:
-        checklist = window._checklists["probes"]
+        key = ("probes", PROBE_MODELS[0])
+        checklist = window._checklists[key]
         check = replace(checklist.checks[0], title="W" * 60, instruction="W" * 100, acceptance="W" * 100)
-        window._checklists["probes"] = replace(checklist, checks=(check,))
+        window._checklists[key] = replace(checklist, checks=(check,))
         start(qtbot, window, PRODUCTS[0])
         advance(window, TOTAL_MS)
         app.processEvents()
@@ -263,5 +287,12 @@ def test_sensor_inspection_without_separate_acceptance(qtbot, window):
     assert not slide.acceptance.isVisible()
     qtbot.waitUntil(slide.anomaly.isEnabled)
     qtbot.mouseClick(slide.anomaly, Qt.LeftButton)
+    assert window.controller.session.outcome is None
+    assert slide.title.text().startswith("Control 3 de 3")
+    assert "Polaridad de las terminales luer" in slide.title.text()
+    assert "luer macho" in slide.instruction.text()
+    assert not slide.acceptance.isVisible()
+    qtbot.waitUntil(slide.confirm.isEnabled)
+    qtbot.mouseClick(slide.confirm, Qt.LeftButton)
     assert window.controller.session.outcome is Outcome.FAILED
-    assert "1/2 confirmados" in window.result_summary.text()
+    assert "2/3 confirmados" in window.result_summary.text()

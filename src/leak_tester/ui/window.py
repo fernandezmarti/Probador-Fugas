@@ -22,14 +22,16 @@ class Window(QMainWindow):
         self._identifier = 0
         self._model = ""
         self._displayed_check = None
-        self._checklists: dict[str, CheckList] = {}
-        self._configuration_errors: dict[str, str] = {}
+        self._checklists: dict[tuple[str, str], CheckList] = {}
+        self._configuration_errors: dict[tuple[str, str], str] = {}
         for profile in PROFILES:
             if profile.visual_checks:
-                try:
-                    self._checklists[profile.key] = load_check_list(profile.key)
-                except ValueError as error:
-                    self._configuration_errors[profile.key] = str(error)
+                for model in MODELS_BY_PRODUCT.get(profile.key, ("",)):
+                    key = (profile.key, model)
+                    try:
+                        self._checklists[key] = load_check_list(*key)
+                    except ValueError as error:
+                        self._configuration_errors[key] = str(error)
 
         root = QWidget()
         layout = QVBoxLayout(root)
@@ -201,8 +203,9 @@ class Window(QMainWindow):
 
     def _update_preparation(self) -> None:
         product = self.product.currentData()
-        error = self._configuration_errors.get(product)
-        checklist = self._checklists.get(product)
+        key = (product, self._model)
+        error = self._configuration_errors.get(key)
+        checklist = self._checklists.get(key)
         self.model_label.setText(f"Modelo · {self._model}")
         self.model_label.setVisible(bool(self._model))
         self.preparation_back.setText("Volver a modelos" if self._model else "Volver al inicio")
@@ -221,7 +224,7 @@ class Window(QMainWindow):
         self.inspection_slide.reset()
         self._displayed_check = None
         self.controller.start(self.scenario.currentData(), product, self.identifier.text(),
-                              self._checklists.get(product), model=self._model)
+                              self._checklists.get((product, self._model)), model=self._model)
 
     def _show_sample(self, sample: Sample) -> None:
         self.metrics.setText(f"{sample.stage}  ·  {sample.elapsed_ms / 1000:.1f} s  ·  "

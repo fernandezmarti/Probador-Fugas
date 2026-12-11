@@ -23,8 +23,12 @@ dependencias, la GUI funciona sin conexión.
 ## Ensayos demo
 
 Elegí una familia y, en Preparación, el escenario **Aprobado**,
-**Rechazado** o **Error**. Podés generar un ID demo con un toque. Para ver
-el resultado **Cancelado**, iniciá cualquier escenario y tocá **Cancelar ensayo**. Las mediciones se expresan en unidades arbitrarias. Historial y
+**Rechazado** o **Error**. Para cargar el lote, escaneá el código en Preparación
+con un lector configurado como teclado (HID). Si el lector envía Enter al final,
+el código queda seleccionado para poder reemplazarlo con otro escaneo.
+Para corregirlo también podés tocar **Borrar lote** y volver a escanear.
+El campo es opcional y el ensayo comienza al tocar **Iniciar ensayo**. Para ver
+el resultado **Cancelado**, iniciá cualquier escenario y tocá **Cancelar ensayo**. Las mediciones simuladas se muestran en cmH₂O. Historial y
 Configuración aparecen como funciones pendientes.
 
 En Sondas y Sensores, la prueba de fugas y la inspección Point & Call comienzan juntos.

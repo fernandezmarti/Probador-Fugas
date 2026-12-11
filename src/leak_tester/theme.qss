@@ -20,7 +20,7 @@ QLabel[role="badge"] {
     padding: 8px 12px;
     font-weight: bold;
 }
-QPushButton, QComboBox {
+QPushButton, QComboBox, QLineEdit {
     background: #293b4d;
     border: 1px solid #61788b;
     border-radius: 8px;
@@ -28,7 +28,7 @@ QPushButton, QComboBox {
     padding: 0 12px;
 }
 QPushButton { min-height: 60px; }
-QPushButton:focus, QComboBox:focus { border: 2px solid #b4e9ff; }
+QPushButton:focus, QComboBox:focus, QLineEdit:focus { border: 2px solid #b4e9ff; }
 QPushButton:pressed { background: #425b72; }
 QPushButton:disabled { color: #b5c1cd; background: #222e3a; }
 QPushButton[role="product"] { min-height: 86px; font-size: 21px; font-weight: bold; }

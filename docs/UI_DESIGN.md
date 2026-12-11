@@ -22,7 +22,8 @@ Estado: propuesta inicial para implementar en simulación. Complementa AGENTS.md
 Sondas y Equipos abren un menú de modelos con las mismas tarjetas táctiles y un botón para volver al inicio. En Equipos las opciones son Gr/GrH, GrE y GrT/GrE Plus. El modelo elegido se muestra en la preparación, ejecución y resultado.
 
 ## 3. Preparación del ensayo
-- Mostrar producto seleccionado, identificación opcional en demo, protocolo de demostración e instrucciones de conexión.
+- Mostrar como texto la familia elegida en Inicio y el modelo cuando corresponda. Mostrar también el campo opcional de lote, el protocolo de demostración y las instrucciones de conexión.
+- Enfocar el campo de lote al entrar para recibir el código de un lector en modo teclado. Permitir borrarlo con un toque. El Enter del lector mantiene la pantalla en Preparación.
 - Botones Volver e Iniciar ensayo. Evitar doble inicio y bloquear acciones incompatibles.
 - Para Sondas y Sensores, cargar y validar previamente la secuencia de inspección visual. Un error de configuración debe impedir iniciar el flujo correspondiente y mostrar un mensaje comprensible.
 

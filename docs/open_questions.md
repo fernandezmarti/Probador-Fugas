@@ -4,8 +4,8 @@ El pinout de referencia y los datos que faltan para cerrar el esquema se
 registran en [HARDWARE.md](../HARDWARE.md).
 
 - Pantalla confirmada de 1024 × 600.
-- Los tres perfiles comparten un protocolo ilustrativo. Las lecturas por ahora son en mbar
-- Preparación ofrece escenarios deterministas y un identificador opcional generado por toque. El resultado actual vive en memoria. Historial y Configuración quedan pendientes.
+- Los tres perfiles comparten un protocolo ilustrativo. Las lecturas simuladas se muestran en cmH₂O.
+- Preparación ofrece escenarios deterministas y un campo opcional de lote que se puede completar con un lector en modo teclado. El resultado actual vive en memoria. Historial y Configuración quedan pendientes.
 - En destino falta verificar versión, arquitectura y escala de Raspberry Pi OS, disponibilidad de PyQt5 y funcionamiento offline en pantalla táctil.
 - Para una fase física quedan por definir tipos de válvula, integración de los sensores, unidades, límites, secuencias, protecciones independientes, watchdog y estado seguro ante fallos y pérdida de energía.
 - Confirmar el canal del TBD62083APG conectado al motor y aclarar la función de la quinta válvula del diseño previo.

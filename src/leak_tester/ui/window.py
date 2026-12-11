@@ -1,8 +1,8 @@
 """Shared touch interface for all demonstration products."""
 
-from PyQt5.QtCore import QSignalBlocker, Qt
+from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
-    QComboBox, QFrame, QHBoxLayout, QLabel, QMainWindow, QProgressBar,
+    QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QProgressBar,
     QStackedWidget, QVBoxLayout, QWidget,
 )
 
@@ -19,7 +19,7 @@ class Window(QMainWindow):
         super().__init__()
         self.setWindowTitle("Probador de fugas")
         self.controller = controller
-        self._identifier = 0
+        self._product = PROFILES[0]
         self._model = ""
         self._displayed_check = None
         self._checklists: dict[tuple[str, str], CheckList] = {}
@@ -91,7 +91,7 @@ class Window(QMainWindow):
         if menu is not None:
             self.stack.setCurrentWidget(menu)
         else:
-            self._prepare(profile.name)
+            self._prepare(profile)
 
     def _build_model_menu(self, profile: Product, models: tuple[str, ...]) -> QWidget:
         page, layout = self._page(f"{profile.name} | Seleccioná un modelo")
@@ -100,7 +100,7 @@ class Window(QMainWindow):
         for model in models:
             card = ProductCard(profile, model)
             card.clicked.connect(
-                lambda checked=False, selected=model: self._prepare(profile.name, selected)
+                lambda checked=False, selected=model: self._prepare(profile, selected)
             )
             cards.addWidget(card, 1)
         layout.addLayout(cards, 1)
@@ -109,26 +109,28 @@ class Window(QMainWindow):
 
     def _build_preparation(self) -> None:
         self.preparation, layout = self._page("Preparación")
-        self.product = QComboBox()
-        for profile in PROFILES:
-            self.product.addItem(profile.name, profile.key)
+        self.product_label = label("", "stage")
+        layout.addWidget(self.product_label)
         self.scenario = QComboBox()
         for scenario in Scenario:
             self.scenario.addItem(scenario.value, scenario)
-        layout.addWidget(label("Producto  /  Escenario demo", "muted"))
-        layout.addLayout(row(self.product, self.scenario))
+        layout.addWidget(label("Escenario demo", "muted"))
+        layout.addWidget(self.scenario)
         layout.addWidget(label(f"{PROTOCOL_NAME} · Simulá la conexión del producto y elegí un escenario."))
         self.model_label = label("", "muted")
         layout.addWidget(self.model_label)
         self.preparation_status = label("", "muted")
         layout.addWidget(self.preparation_status)
-        self.identifier = label("ID opcional · sin asignar", "muted")
-        layout.addLayout(row(self.identifier, button("Generar ID demo", self._generate_id)))
+        self.identifier = QLineEdit()
+        self.identifier.setAccessibleName("Lote opcional")
+        self.identifier.setPlaceholderText("Escaneá el código de barras del lote (opcional)")
+        self.identifier.returnPressed.connect(self.identifier.selectAll)
+        layout.addLayout(row(self.identifier, button("Borrar lote", self._clear_id)))
         layout.addStretch()
         self.start_button = button("Iniciar ensayo", self._start, "primary")
         self.preparation_back = button("Volver al inicio", self._back_from_preparation)
         layout.addLayout(row(self.preparation_back, self.start_button))
-        self.product.currentIndexChanged.connect(self._change_product)
+        self.scenario.activated.connect(lambda _: self.identifier.setFocus())
         self._update_preparation()
 
     def _build_running(self) -> None:
@@ -167,29 +169,22 @@ class Window(QMainWindow):
         layout.addLayout(row(button("Volver al inicio", self._go_home),
                              button("Nuevo ensayo", self._repeat, "primary")))
 
-    def _prepare(self, product: str, model: str = "") -> None:
+    def _prepare(self, product: Product, model: str = "") -> None:
+        self._product = product
         self._model = model
-        with QSignalBlocker(self.product):
-            self.product.setCurrentText(product)
         self.scenario.setCurrentIndex(0)
         self._repeat()
 
     def _repeat(self) -> None:
-        self.identifier.setText("ID opcional · sin asignar")
+        self.identifier.clear()
         self.system_status.setText("Sistema listo")
         self._update_preparation()
         self.stack.setCurrentWidget(self.preparation)
-
-    def _change_product(self) -> None:
-        self._model = ""
-        self._update_preparation()
-        menu = self.model_menus.get(self.product.currentData())
-        if menu is not None and self.stack.currentWidget() is self.preparation:
-            self.stack.setCurrentWidget(menu)
+        self.identifier.setFocus()
 
     def _back_from_preparation(self) -> None:
         if self._model:
-            self.stack.setCurrentWidget(self.model_menus[self.product.currentData()])
+            self.stack.setCurrentWidget(self.model_menus[self._product.key])
         else:
             self._go_home()
 
@@ -197,15 +192,16 @@ class Window(QMainWindow):
         self.system_status.setText("Sistema listo")
         self.stack.setCurrentWidget(self.home)
 
-    def _generate_id(self) -> None:
-        self._identifier += 1
-        self.identifier.setText(f"ID demo · {self._identifier:04d}")
+    def _clear_id(self) -> None:
+        self.identifier.clear()
+        self.identifier.setFocus()
 
     def _update_preparation(self) -> None:
-        product = self.product.currentData()
+        product = self._product.key
         key = (product, self._model)
         error = self._configuration_errors.get(key)
         checklist = self._checklists.get(key)
+        self.product_label.setText(self._product.name)
         self.model_label.setText(f"Modelo · {self._model}")
         self.model_label.setVisible(bool(self._model))
         self.preparation_back.setText("Volver a modelos" if self._model else "Volver al inicio")
@@ -218,12 +214,12 @@ class Window(QMainWindow):
             self.preparation_status.clear()
 
     def _start(self) -> None:
-        product = self.product.currentData()
+        product = self._product.key
         if self.stack.currentWidget() is not self.preparation or not self.start_button.isEnabled():
             return
         self.inspection_slide.reset()
         self._displayed_check = None
-        self.controller.start(self.scenario.currentData(), product, self.identifier.text(),
+        self.controller.start(self.scenario.currentData(), product, self.identifier.text().strip(),
                               self._checklists.get((product, self._model)), model=self._model)
 
     def _show_sample(self, sample: Sample) -> None:
@@ -259,7 +255,8 @@ class Window(QMainWindow):
         self.system_status.setText("Ensayo finalizado")
         self.outcome.setText(f"{outcome.value} · demo")
         name = next((profile.name for profile in PROFILES if profile.key == session.product), session.product)
-        self.details.setText(f"{session.model or name} · {session.identifier}")
+        identifier = session.identifier or "sin asignar"
+        self.details.setText(f"{session.model or name} · Lote: {identifier}")
         visual = "No aplicable"
         if session.checklist:
             if session.current_check is not None:

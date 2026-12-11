@@ -20,6 +20,8 @@ o una cancelación finalizan la sesión y conservan las respuestas parciales.
 El JSON empaquetado se regenera desde la fuente Markdown y se valida
 antes de habilitar el inicio. Los resultados automáticos y visuales se
 conservan en memoria con el identificador de sesión y la versión de la lista.
+El lote opcional se captura en Preparación como texto de un lector en modo
+teclado y se copia a la sesión al iniciar el ensayo.
 Toda la ejecución usa mediciones, etapas y controles de demostración.
 
 El controlador admite recibir un simulador por constructor para probar el

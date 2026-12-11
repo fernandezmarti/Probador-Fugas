@@ -31,7 +31,7 @@ EQUIPMENT_MODELS = ("Gr/GrH", "GrE", "GrT/GrE Plus")
 MODELS_BY_PRODUCT = {"probes": PROBE_MODELS, "equipment": EQUIPMENT_MODELS}
 PRODUCTS = tuple(product.name for product in PROFILES)
 PROTOCOL_NAME = "Protocolo demo"
-UNIT = "u.a."
+UNIT = "cmH₂O"
 STAGES = (
     Stage("Preparación virtual", 2000),
     Stage("Medición simulada", 4000),

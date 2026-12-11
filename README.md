@@ -73,6 +73,9 @@ visual comprueba las cuatro pantallas y sus controles a 800 × 480.
 
 ## Raspberry Pi 3 Model B
 
+El [documento de hardware](HARDWARE.md) reúne el pinout de referencia y las
+definiciones pendientes para integrar el control físico.
+
 Verificar en destino la versión y arquitectura de Raspberry Pi OS
 (`cat /etc/os-release`, `dpkg --print-architecture`), la versión de Python
 y la disponibilidad de `python3-pyqt5` y `python3-setuptools` en el sistema.

@@ -41,13 +41,13 @@ class Controller(QObject):
     session_changed = pyqtSignal()
     finished = pyqtSignal(object)
 
-    def __init__(self) -> None:
+    def __init__(self, simulator: Optional[Simulator] = None) -> None:
         super().__init__()
         self.session: Optional[Session] = None
         self.completed: list[Session] = []
         self._trial = Trial()
         self._scenario = Scenario.PASS
-        self._simulator = Simulator()
+        self._simulator = simulator if simulator is not None else Simulator()
         self._clock = QElapsedTimer()
         self._timer = QTimer(self)
         self._timer.setInterval(100)

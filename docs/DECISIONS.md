@@ -14,3 +14,16 @@
   conserva el resultado automático y marca la sesión como cancelada.
 - La resolución de diseño y verificación es 800 × 480. La escala efectiva y
   la interacción táctil se verificarán en la Raspberry Pi 3B.
+- Para el futuro ensayo físico, los puertos se presurizan de a uno. La
+  medición de cada puerto es individual e independiente de los demás.
+- Para el control físico del motor de la bomba y las cinco válvulas se eligió
+  el TBD62083APG. La conexión a las cargas y las protecciones se definirán en
+  el esquema eléctrico.
+- El sensor de presión 160MDSA3 se alimentará desde un pin de 3,3 V de la
+  Raspberry Pi y se comunicará por SPI.
+- El motor de la bomba y las cinco electroválvulas tienen una tensión
+  nominal de 6 V.
+- En el montaje probado, las válvulas V1 a V4 usan BCM 2, 3, 4 y 17,
+  respectivamente, a través de los canales 1 a 4 del TBD62083APG. Cada
+  sensor de presión queda entre la válvula de su rama y la carga. El
+  [mapa de hardware](../HARDWARE.md) registra el cableado.

@@ -21,3 +21,8 @@ El JSON empaquetado se regenera desde la fuente Markdown y se valida
 antes de habilitar el inicio. Los resultados automáticos y visuales se
 conservan en memoria con el identificador de sesión y la versión de la lista.
 Toda la ejecución usa mediciones, etapas y controles de demostración.
+
+El controlador admite recibir un simulador por constructor para probar el
+flujo con muestras controladas. El punto de entrada usa el simulador
+determinista. La preparación de la integración física y el pinout de
+referencia están en [HARDWARE.md](../HARDWARE.md).

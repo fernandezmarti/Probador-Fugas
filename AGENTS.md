@@ -6,7 +6,7 @@ Desarrollar un dispositivo de prueba de fugas para sondas, sensores y equipos. E
 ## Hardware y restricciones
 - Raspberry Pi 3 Model B, 1 GB RAM, Raspberry Pi OS; versión y arquitectura a verificar en destino.
 - Pantalla táctil capacitiva de 7 pulgadas, resolución 800 × 480.
-- Una bomba y cinco válvulas accionadas con relés; topología neumática, tipo de válvulas, GPIO, sensores, unidades, límites y secuencias pendientes de definición.
+- Una bomba y cinco válvulas controladas mediante un TBD62083APG. Quedan por definir la topología neumática, el tipo de válvulas, los GPIO, los sensores, las unidades, los límites y las secuencias.
 - Posibilidad de utilizar a futuro lectores NFC y/o de codigos de barra.
 - Funcionamiento local y offline. No exigir Chromium, servicios cloud ni aceleración gráfica.
 

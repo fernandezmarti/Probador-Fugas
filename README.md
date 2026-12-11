@@ -12,7 +12,7 @@ Con Python 3.9 o posterior, desde la raíz del repositorio:
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[test]'
-python -m leak_tester --window --size 800x480
+python -m leak_tester --window --size 1024x600
 python -m leak_tester --fullscreen
 ```
 
@@ -69,7 +69,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -p test_trial.py -v
 ```
 
 Las pruebas offscreen verifican el comportamiento de la interfaz. La revisión
-visual comprueba las cuatro pantallas y sus controles a 800 × 480.
+visual comprueba las cuatro pantallas y sus controles a 1024 × 600.
 
 ## Raspberry Pi 3 Model B
 

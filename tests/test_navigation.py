@@ -10,6 +10,7 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QPixmap
 from PyQt5.QtWidgets import QApplication, QPushButton
 
+from leak_tester.app import DEFAULT_WINDOW_SIZE
 from leak_tester.application import Controller
 from leak_tester.config import EQUIPMENT_MODELS, MODELS_BY_PRODUCT, PROBE_MODELS, PRODUCTS, TOTAL_MS
 from leak_tester.domain import Outcome, Scenario
@@ -38,7 +39,7 @@ def window(qtbot):
     window = Window(Controller())
     window.controller._clock = DemoClock()
     qtbot.addWidget(window)
-    window.resize(800, 480)
+    window.resize(*DEFAULT_WINDOW_SIZE)
     window.show()
     return window
 
@@ -249,7 +250,7 @@ def test_photos_keep_placeholder_geometry(qtbot, window, tmp_path, monkeypatch):
     assert image.geometry() == geometry
 
 
-def test_layout_at_800x480_with_long_copy(qtbot, window):
+def test_layout_at_1024x600_with_long_copy(qtbot, window):
     app = QApplication.instance()
     previous = app.styleSheet()
     app.setStyleSheet(files("leak_tester").joinpath("theme.qss").read_text(encoding="utf-8"))
@@ -261,7 +262,7 @@ def test_layout_at_800x480_with_long_copy(qtbot, window):
         start(qtbot, window, PRODUCTS[0])
         advance(window, TOTAL_MS)
         app.processEvents()
-        assert (window.width(), window.height()) == (800, 480)
+        assert (window.width(), window.height()) == (1024, 600)
         for label in (window.inspection_slide.title, window.inspection_slide.instruction,
                       window.inspection_slide.acceptance):
             assert label.height() >= label.heightForWidth(label.width())

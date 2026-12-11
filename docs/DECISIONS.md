@@ -12,7 +12,7 @@
   rechazado y conserva el resultado automático por separado.
 - Una cancelación durante la inspección, después de finalizar el automático,
   conserva el resultado automático y marca la sesión como cancelada.
-- La resolución de diseño y verificación es 800 × 480. La escala efectiva y
+- La resolución de diseño y verificación es 1024 × 600. La escala efectiva y
   la interacción táctil se verificarán en la Raspberry Pi 3B.
 - Para el futuro ensayo físico, los puertos se presurizan de a uno. La
   medición de cada puerto es individual e independiente de los demás.

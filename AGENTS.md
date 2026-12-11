@@ -5,7 +5,7 @@ Desarrollar un dispositivo de prueba de fugas para sondas, sensores y equipos. E
 
 ## Hardware y restricciones
 - Raspberry Pi 3 Model B, 1 GB RAM, Raspberry Pi OS; versión y arquitectura a verificar en destino.
-- Pantalla táctil capacitiva de 7 pulgadas, resolución 800 × 480.
+- Pantalla táctil capacitiva de 7 pulgadas, resolución 1024 × 600.
 - Una bomba y cinco válvulas controladas mediante un TBD62083APG. Quedan por definir la topología neumática, el tipo de válvulas, los GPIO, los sensores, las unidades, los límites y las secuencias.
 - Posibilidad de utilizar a futuro lectores NFC y/o de codigos de barra.
 - Funcionamiento local y offline. No exigir Chromium, servicios cloud ni aceleración gráfica.
@@ -28,7 +28,7 @@ Desarrollar un dispositivo de prueba de fugas para sondas, sensores y equipos. E
 ## UX
 - Estética de instrumento industrial/médico moderno, tema oscuro inicial, alto contraste, tipografía legible, unidades visibles.
 - Objetivos táctiles de al menos 48 px lógicos cuando sea viable; evitar scroll en vistas principales; no depender de hover, clic derecho ni teclado físico. Si se requiere ingreso de ID, proporcionar teclado en pantalla o alternativa táctil.
-- Fullscreen en dispositivo; modo ventana de tamaño configurable en escritorio. Resolucion de 800×480, sin clipping. No asumir equivalencia entre píxel lógico y físico.
+- Fullscreen en dispositivo; modo ventana de tamaño configurable en escritorio. Resolucion de 1024×600, sin clipping. No asumir equivalencia entre píxel lógico y físico.
 - Estados no comunicados solo por color; evitar animaciones pesadas. Deshabilitar doble inicio y acciones incompatibles durante ensayo.
 
 ## Seguridad y límites

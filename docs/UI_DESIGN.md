@@ -4,7 +4,7 @@ Estado: propuesta inicial para implementar en simulación. Complementa AGENTS.md
 
 ## 1. Reglas generales
 - Python + PyQt5 Qt Widgets, QStackedWidget, QSS centralizado y componentes reutilizables.
-- Raspberry Pi 3B, pantalla capacitiva de 7 pulgadas, resolucion: 800 x 480. Confirmar resolución física posteriormente.
+- Raspberry Pi 3B, pantalla capacitiva de 7 pulgadas, resolución de 1024 × 600. Verificar la escala lógica en destino.
 - Textos en español, código en inglés. Estética de instrumental moderno, tema oscuro inicial, alto contraste y botones de acción de 62 px lógicos de alto como mínimo.
 - Fullscreen en dispositivo; ventana configurable en escritorio. Sin scroll en pantallas operativas, hover ni teclado físico obligatorio.
 - Mantener estado del sistema y etiqueta SIMULACIÓN visibles. No comunicar estados solamente por color.
@@ -32,10 +32,10 @@ El ensayo de fugas comienza al iniciar la prueba. Durante su ejecución, mostrar
 ### Composición de pantalla
 - Franja superior compacta: «Sondas | Ensayo en curso» o «Sensores | Ensayo en curso», etapa de la prueba de fugas, tiempo/progreso y medición simulada si está disponible.
 - Encabezado de control: «Control 1 de N» y título del control.
-- Imagen a la izquierda del texto, con un recuadro de reemplazo si falta el archivo. Las fotos horizontales o verticales conservan su proporción.
+- Imagen a la izquierda, con toda la altura disponible debajo del título y un recuadro de reemplazo si falta el archivo. Las fotos horizontales o verticales conservan su proporción.
 - En Sondas, la foto ocupa el 90 % del ancho del recuadro con su proporción original. Si excede la altura disponible, se recorta verticalmente desde el centro.
 - Título del control de 29 px. Instrucción y criterio visual de 23 px junto a la imagen. Si el contenido supera la altura disponible, se puede desplazar con el dedo.
-- En una fila fija al pie, mostrar «Conforme» en verde, «No conforme» en rojo y «Cancelar ensayo» siempre accesible.
+- En la columna derecha, debajo del texto, mostrar «Conforme» y «No conforme» juntos sobre «Cancelar ensayo». Los tres botones quedan visibles al desplazar el texto. A 1024 × 600, reservar espacio para dos renglones adicionales en los controles actuales.
 - No mostrar varios controles simultáneamente, ni permitir saltar hacia adelante, navegación por swipe, avance por temporizador o confirmación implícita.
 
 ### Interacción Point & Call
@@ -73,5 +73,5 @@ El ensayo de fugas comienza al iniciar la prueba. Durante su ejecución, mostrar
 - Probar finalización automática antes y después de la inspección, error/cancelación durante una slide, configuración inválida y ausencia de imágenes.
 - Probar que no hay aprobación global con controles pendientes o no conformes.
 - Verificar que Equipos conserva su flujo normal.
-- Revisar capturas a 800 × 480, sin clipping y con botones accesibles. Si no se dispone de entorno gráfico, documentar la validación pendiente.
+- Revisar capturas a 1024 × 600, sin clipping y con botones accesibles. Si no se dispone de entorno gráfico, documentar la validación pendiente.
 - No modificar HAL real, parámetros neumáticos ni criterios de aceptación físicos en esta tarea.

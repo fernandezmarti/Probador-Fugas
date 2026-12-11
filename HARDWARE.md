@@ -5,7 +5,7 @@
 | Componente | Especificación |
 | --- | --- |
 | Controlador | Raspberry Pi 3 Model B con Raspberry Pi OS |
-| Pantalla | Táctil capacitiva de 7 pulgadas, 800 × 480 |
+| Pantalla | Táctil capacitiva de 7 pulgadas, 1024 × 600 |
 | Presión | 160MDSA3, alimentación de 3,3 V desde la Raspberry Pi y comunicación SPI |
 | Actuadores | Motor de la bomba y cinco electroválvulas, todos nominales de 6 V |
 | Driver | Toshiba TBD62083APG, ocho salidas de lado bajo |

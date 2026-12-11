@@ -27,6 +27,7 @@ QPushButton, QComboBox {
     min-height: 46px;
     padding: 0 12px;
 }
+QPushButton { min-height: 60px; }
 QPushButton:focus, QComboBox:focus { border: 2px solid #b4e9ff; }
 QPushButton:pressed { background: #425b72; }
 QPushButton:disabled { color: #b5c1cd; background: #222e3a; }
@@ -53,7 +54,8 @@ QFrame[role="panel"] QLabel[role="asset"] {
     color: #c2d3e0;
 }
 QPushButton[role="primary"]:disabled { color: #b5c1cd; background: #222e3a; }
-QLabel[role="checkCopy"] { font-size: 15px; }
+QLabel[role="checkTitle"] { font-size: 29px; font-weight: bold; }
+QLabel[role="checkCopy"] { font-size: 23px; }
 QPushButton[role="conforming"] { color: #ffffff; background: #1c6e3e; font-weight: bold; }
 QPushButton[role="conforming"]:pressed { background: #155731; }
 QPushButton[role="nonconforming"] { color: #ffffff; background: #a23039; font-weight: bold; }

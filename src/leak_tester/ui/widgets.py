@@ -8,7 +8,8 @@ from typing import Callable
 from PyQt5.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, pyqtSignal
 from PyQt5.QtGui import QImage, QImageReader, QPixmap, QResizeEvent
 from PyQt5.QtWidgets import (
-    QApplication, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
+    QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
+    QScrollArea, QScroller, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from ..config import Product
@@ -160,11 +161,25 @@ class InspectionSlide(QWidget):
         self._unlock.setSingleShot(True)
         self._unlock.setTimerType(Qt.PreciseTimer)
         self._unlock.timeout.connect(self._enable_answers)
-        self._grid = QGridLayout(self)
-        self._grid.setContentsMargins(0, 0, 0, 0)
-        self._grid.setHorizontalSpacing(12)
-        self._grid.setVerticalSpacing(6)
-        self.title = label("", "stage")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        content = QWidget()
+        grid = QGridLayout(content)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(6)
+        policy = content.sizePolicy()
+        policy.setHeightForWidth(True)
+        content.setSizePolicy(policy)
+        self.content_scroll = QScrollArea()
+        self.content_scroll.setFrameShape(QFrame.NoFrame)
+        self.content_scroll.setWidgetResizable(True)
+        self.content_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.content_scroll.setWidget(content)
+        QScroller.grabGesture(self.content_scroll.viewport(), QScroller.TouchGesture)
+        layout.addWidget(self.content_scroll, 1)
+        self.title = label("", "checkTitle")
         self.image = AssetImage()
         self.instruction = label("", "checkCopy")
         self.acceptance = label("", "checkCopy")
@@ -175,7 +190,11 @@ class InspectionSlide(QWidget):
         copy.setSpacing(4)
         for paragraph in (self.instruction, self.acceptance):
             paragraph.setAlignment(Qt.AlignTop | Qt.AlignLeft)
-            copy.addWidget(paragraph, 1)
+            copy.addWidget(paragraph)
+        copy.addStretch()
+        policy = self._copy.sizePolicy()
+        policy.setHeightForWidth(True)
+        self._copy.setSizePolicy(policy)
 
         self.confirm = button("Conforme", lambda: self._respond(Response.CONFIRMED), "conforming")
         self.anomaly = button("No conforme", lambda: self._respond(Response.ANOMALY), "nonconforming")
@@ -184,40 +203,21 @@ class InspectionSlide(QWidget):
         self._buttons = QGridLayout(self._actions)
         self._buttons.setContentsMargins(0, 0, 0, 0)
         self._buttons.setSpacing(6)
-        self._buttons.setColumnStretch(0, 1)
-        self._buttons.setColumnStretch(1, 1)
-        self._buttons.setSpacing(6)
-        self._actions.setLayout(self._buttons)
-        self._arrange(expanded=True)
+        for column, control in enumerate((self.confirm, self.anomaly, self._cancel)):
+            self._buttons.addWidget(control, 0, column)
+            self._buttons.setColumnStretch(column, 1)
 
-    def _arrange(self, expanded: bool) -> None:
-        grid = self._grid
-        for widget in (self.title, self.image, self._copy, self._actions):
-            grid.removeWidget(widget)
-        self._buttons.addWidget(self.confirm, 0, 0)
-        self._buttons.addWidget(self.anomaly, 0, 1)
-        if expanded:
-            grid.addWidget(self.image, 0, 0, 3, 1)
-            grid.addWidget(self.title, 0, 1)
-            grid.addWidget(self._copy, 1, 1)
-            grid.addWidget(self._actions, 2, 1)
-            self._buttons.addWidget(self._cancel, 1, 0, 1, 2)
-            self._buttons.setColumnStretch(2, 0)
-            grid.setColumnStretch(0, 2)
-            grid.setColumnStretch(1, 1)
-        else:
-            grid.addWidget(self.title, 0, 0, 1, 2)
-            grid.addWidget(self.image, 1, 0)
-            grid.addWidget(self._copy, 1, 1)
-            grid.addWidget(self._actions, 2, 0, 1, 2)
-            self._buttons.addWidget(self._cancel, 0, 2)
-            self._buttons.setColumnStretch(2, 1)
-            grid.setColumnStretch(0, 6)
-            grid.setColumnStretch(1, 5)
+        grid.addWidget(self.title, 0, 0, 1, 2)
+        grid.addWidget(self.image, 1, 0)
+        grid.addWidget(self._copy, 1, 1)
+        grid.setColumnStretch(0, 2)
+        grid.setColumnStretch(1, 3)
         grid.setRowStretch(1, 1)
+        layout.addWidget(self._actions)
 
     def show_check(self, product: str, check: Check, position: int, total: int) -> None:
         self._check_id = check.id
+        self.content_scroll.verticalScrollBar().setValue(0)
         self.title.setText(f"Control {position} de {total} · {allow_long_word_wrap(check.title)}")
         self.image.load(("checks", product, check.image), f"Imagen del control {position}",
                         fill_width=product == "probes")
@@ -226,11 +226,6 @@ class InspectionSlide(QWidget):
         self.acceptance.setText(
             f"Criterio visual · {allow_long_word_wrap(check.acceptance)}" if check.acceptance else ""
         )
-        # Reserve two rows of 48 px actions in the sidebar at 800 × 480.
-        paragraphs = (self.title, self.instruction, self.acceptance) if check.acceptance else (
-            self.title, self.instruction
-        )
-        self._arrange(expanded=sum(paragraph.heightForWidth(230) for paragraph in paragraphs) <= 190)
 
     def reset(self) -> None:
         self._unlock.stop()

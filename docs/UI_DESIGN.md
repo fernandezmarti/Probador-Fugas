@@ -5,7 +5,7 @@ Estado: propuesta inicial para implementar en simulación. Complementa AGENTS.md
 ## 1. Reglas generales
 - Python + PyQt5 Qt Widgets, QStackedWidget, QSS centralizado y componentes reutilizables.
 - Raspberry Pi 3B, pantalla capacitiva de 7 pulgadas, resolucion: 800 x 480. Confirmar resolución física posteriormente.
-- Textos en español, código en inglés. Estética de instrumental moderno, tema oscuro inicial, alto contraste y botones táctiles de al menos 48 px lógicos cuando sea viable.
+- Textos en español, código en inglés. Estética de instrumental moderno, tema oscuro inicial, alto contraste y botones de acción de 62 px lógicos de alto como mínimo.
 - Fullscreen en dispositivo; ventana configurable en escritorio. Sin scroll en pantallas operativas, hover ni teclado físico obligatorio.
 - Mantener estado del sistema y etiqueta SIMULACIÓN visibles. No comunicar estados solamente por color.
 - La GUI no controla directamente bomba ni válvulas. No bloquear el hilo GUI. El motor de ensayo y la inspección visual avanzan independientemente.
@@ -32,10 +32,10 @@ El ensayo de fugas comienza al iniciar la prueba. Durante su ejecución, mostrar
 ### Composición de pantalla
 - Franja superior compacta: «Sondas | Ensayo en curso» o «Sensores | Ensayo en curso», etapa de la prueba de fugas, tiempo/progreso y medición simulada si está disponible.
 - Encabezado de control: «Control 1 de N» y título del control.
-- Zona central dominante: imagen del elemento a inspeccionar, aproximadamente dos tercios del ancho disponible y toda la altura del área de inspección, con placeholder grande si falta la imagen. Debe poder mostrar fotos horizontales o verticales sin deformación.
+- Imagen a la izquierda del texto, con un recuadro de reemplazo si falta el archivo. Las fotos horizontales o verticales conservan su proporción.
 - En Sondas, la foto ocupa el 90 % del ancho del recuadro con su proporción original. Si excede la altura disponible, se recorta verticalmente desde el centro.
-- Instrucción breve y criterio visual claramente visibles junto a la imagen o debajo, según el espacio. Priorizar legibilidad; no truncar instrucciones. Si el texto necesita más espacio, usar la disposición con título arriba y botones abajo a 800 × 480.
-- A la derecha, debajo del texto, mostrar «Conforme» en verde, «No conforme» en rojo y «Cancelar ensayo» siempre accesible.
+- Título del control de 29 px. Instrucción y criterio visual de 23 px junto a la imagen. Si el contenido supera la altura disponible, se puede desplazar con el dedo.
+- En una fila fija al pie, mostrar «Conforme» en verde, «No conforme» en rojo y «Cancelar ensayo» siempre accesible.
 - No mostrar varios controles simultáneamente, ni permitir saltar hacia adelante, navegación por swipe, avance por temporizador o confirmación implícita.
 
 ### Interacción Point & Call

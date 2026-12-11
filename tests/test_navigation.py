@@ -267,7 +267,7 @@ def test_layout_at_800x480_with_long_copy(qtbot, window):
             assert label.height() >= label.heightForWidth(label.width())
         for control in window.running.findChildren(QPushButton):
             if control.isVisible():
-                assert control.height() >= 48
+                assert control.height() >= 62
                 origin = control.mapTo(window.running, control.rect().topLeft())
                 assert window.running.rect().contains(control.rect().translated(origin))
     finally:

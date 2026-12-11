@@ -97,3 +97,18 @@ python -m leak_tester --fullscreen
 La ejecución en la Pi, la escala efectiva y la interacción táctil
 quedan pendientes de comprobar en el equipo. La demo no está validada para
 liberación de productos ni uso clínico.
+
+## Registrador de presión de banco
+
+En la Pi, con SPI habilitado y `spidev` disponible en el Python que ejecuta
+el script, conectar el sensor de prueba a SPI0/CE0 según `HARDWARE.md` y ejecutar:
+
+```sh
+python3 scripts/record_pressure.py ensayo-puerto-1.csv
+```
+
+El registrador crea un CSV nuevo con tiempo transcurrido en segundos, presión
+en cmH₂O, conteo crudo y estado. Si el estado es distinto de cero, guarda los
+datos crudos y deja vacía la presión. Detener con Ctrl+C. Si el archivo ya
+existe, elegir otro nombre. El script usa la escala del ensayo de banco
+documentada en `HARDWARE.md`, pendiente de contrastar con la ficha del sensor.

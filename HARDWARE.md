@@ -22,10 +22,12 @@ Referencia para el diseño con SPI0. Los números físicos corresponden al conec
 | SPI0 MOSI | 19 | 10 | No lo requiere el sensor|
 | SPI0 MISO | 21 | 9 | Datos hacia la Raspberry Pi |
 | SPI0 SCLK | 23 | 11 | Reloj |
-| SPI0 CE0 | 24 | 8 | Selección disponible |
+| SPI0 CE0 | 24 | 8 | Selección usada en la prueba de un sensor |
 | SPI0 CE1 | 26 | 7 | Selección disponible |
 
-El montaje tiene un sensor por rama. Si los cuatro comparten SPI0, definir cómo obtener cuatro selecciones independientes y verificar que cada sensor libere MISO al quedar deseleccionado. Revisar qué pines ocupa la pantalla antes de cerrar las asignaciones. Obtener la ficha del 160MDSA3 para completar sus pines físicos, modo y frecuencia SPI, trama, estado y conversión de presión.
+La prueba de un 160MDSA3 usó los pines predeterminados de SPI0 y CE0, sin conexión MOSI. El script abrió `spidev` en bus 0, dispositivo 0, con modo 0, 500 kHz y 8 bits por palabra. Por lectura solicitó dos bytes, interpretó los dos bits superiores como estado y los 14 restantes como presión cruda. Solo convirtió las muestras con estado cero. La conversión usada asigna los conteos 1638–14745 a −160–160 mbar. El script esperó 20 ms entre lecturas. Estos parámetros corresponden a la prueba reportada y queda pendiente contrastarlos con la ficha del sensor.
+
+El montaje tiene un sensor por rama. Si los cuatro comparten SPI0, definir cómo obtener cuatro selecciones independientes y verificar que cada sensor libere MISO al quedar deseleccionado. Revisar qué pines ocupa la pantalla antes de cerrar las asignaciones.
 
 [Documentación oficial de Raspberry Pi](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html)
 
@@ -56,12 +58,17 @@ Una bomba alimenta un colector común con cuatro ramas. En cada rama, la válvul
 
 ## Datos necesarios antes de integrar el control físico
 
-- Confirmar que el motor usa el canal I5/O5, la función de la quinta válvula del diseño previo y el tipo normalmente abierto o cerrado de cada válvula.
+En el montaje actual, la carga se despresuriza al desconectarla manualmente. La quinta válvula queda en reserva. Se evalúa agregar una bomba de vacío para automatizar la despresurización o realizar ciclos con presión negativa.
+
+- Confirmar que el motor usa el canal I5/O5 y el tipo normalmente abierto o cerrado de cada válvula.
 - Medir corriente de arranque, régimen y bloqueo del motor y corriente de las bobinas. Si se ensaya con 5 V, medir la tensión en cada carga con el driver y comprobar arranque, accionamiento y temperatura. Dimensionar fuente, cableado, desacoplo y protecciones con esos resultados.
 - Completar selecciones SPI y verificar el comportamiento de las salidas durante arranque, reinicio y pérdida de energía, en particular V1 y V2 en BCM 2 y 3 por sus resistencias pull-up de I²C. Definir despresurización y protecciones independientes, incluido el comportamiento ante fallo de sensor, timeout y watchdog.
 - Definir escala y calibración de presión, límites y secuencias por modelo. Registrar los datos del ensayo físico en perfiles propios y versionados.
 
 ## Integración en el repositorio
+
+El registrador independiente `scripts/record_pressure.py` usa la configuración
+de prueba de un sensor y guarda las lecturas en CSV para analizar el banco.
 
 El controlador de aplicación recibe la fuente de muestras por constructor y el arranque habitual usa el simulador. Los futuros adaptadores GPIO y SPI se integrarán detrás del controlador, con el mapa de pines aprobado en una configuración revisada junto con el esquema. Las operaciones bloqueantes se ejecutarán en un worker y publicarán resultados mediante señales. El flujo físico requiere un ciclo de vida explícito para inicio, muestreo, fallo y cancelación antes de conectarlo a la GUI.
 

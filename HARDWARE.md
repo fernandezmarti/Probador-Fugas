@@ -60,21 +60,50 @@ En el montaje actual, la carga se despresuriza al desconectarla manualmente. La 
 
 ## Banco supervisado con P1
 
-El operador confirmó bomba BCM 27 activa en HIGH, V1–V4 normalmente cerradas
+La bomba es de diafragma. P1 está en una derivación entre V1 y la carga.
+Las mangueras tienen 1,59 mm de diámetro interno. La carga ensayada usa
+1,20 m de manguera y los equipos usan aproximadamente 20 cm. El volumen
+interno de esos tramos es de 2,38 ml y 0,40 ml respectivamente, sin incluir
+la carga ni los conectores.
+
+V1 se identificó como FA0520E. En la [variante de tres vías documentada
+por Adafruit](https://www.adafruit.com/product/4663?gQT=1), el puerto central
+comunica con el plástico al energizar y con el metálico al desenergizar.
+El operador confirmó bomba al puerto plástico, P1 y carga al central y
+tapón en el metálico. En esa variante, al desenergizar V1 la carga queda
+comunicada con el tapón. La retención depende de la estanqueidad del
+tapón, la válvula, las conexiones y la carga. La orden de cierre indica
+desenergización y no demuestra aislamiento.
+La [ficha de la válvula](https://cdn-shop.adafruit.com/product-files/4663/4663_C14660_DC_6V.pdf)
+especifica una prueba de descarga, sin indicar el tiempo de conmutación.
+
+El operador confirmó bomba BCM 27 activa en HIGH, V1–V4 descritas inicialmente como normalmente cerradas
 y activas en HIGH, y P1 en SPI0/CE0 con la conversión calibrada indicada arriba.
 Estos datos corresponden a este banco. No hay P0, válvula de venteo común ni
 protección independiente instalada.
 
-El objetivo es 35 cmH₂O, con un máximo de 5 s de llenado y fallo desde
-45 cmH₂O en P1. Al alcanzar el objetivo se ordena apagar la bomba, cerrar V1
+El controlador experimental muestrea cada 10 ms nominales y espera al menos
+20 ms entre la orden de apertura de V1 y el encendido. El objetivo es
+35 cmH₂O sobre la mediana móvil de tres lecturas posteriores a la orden
+de encendido. El máximo de llenado es 5 s y el fallo instantáneo se mantiene
+en 45 cmH₂O en P1. Al alcanzar el objetivo se ordena apagar la bomba, cerrar V1
 y registrar 20 s desde la orden de cierre. Ante fallo o cancelación se solicita
 apagar la bomba y abrir V1–V4. Esta respuesta requiere validación física.
 Abrir las ramas puede comunicar cargas sin descargar a la atmósfera. Al cortar
-la alimentación las válvulas se cierran y puede quedar presión atrapada.
+la alimentación puede quedar presión atrapada o producirse un venteo según las conexiones.
 Si V1 no abre, P1 no mide la presión de salida de la bomba.
 
 El operador midió 60 cmH₂O en una prueba de 60 s con las válvulas cerradas.
 Es una observación de ese montaje, sin garantía de presión máxima de la bomba.
+
+En otra prueba manual, el operador energizó V1 antes de encender la bomba,
+mantuvo la bomba encendida unos 3–4 s y apagó ambas a la vez. Informó lecturas
+de hasta 150 cmH₂O con el mismo sensor y registrador. P1 tenía una toma
+conectada a la rama y la otra a la atmósfera, con polaridad confirmada por
+el operador. Falta distinguir un pico de una presión retenida y determinar
+dónde se midieron los 60 cmH₂O con V1 cerrada. No usar esos tiempos como
+consigna ni los 60 cmH₂O como límite físico.
+
 Para las sondas informó una presión de trabajo de 30–40 cmH₂O y deformación
 a 180–200 cmH₂O. Queda por confirmar por modelo la presión transitoria admisible
 y su duración, en particular porque el umbral de fallo de 45 cmH₂O supera

@@ -1,19 +1,37 @@
 """Ensayo experimental supervisado con P1. Acciona el banco físico."""
 
 import argparse
+from collections import deque
 from contextlib import ExitStack
 import csv
+from math import isfinite
 from pathlib import Path
 import signal
+from statistics import median
 import sys
 from threading import Timer
 import time
-from typing import Callable, Protocol, Sequence, TextIO
+from typing import Callable, Optional, Protocol, Sequence, TextIO
 
 if __package__:
-    from .record_pressure import RAW_MAX, RAW_MIN, SAMPLE_INTERVAL_S, decode_pressure, reserve_spi
+    from .record_pressure import RAW_MAX, RAW_MIN, decode_pressure, reserve_spi
 else:
-    from record_pressure import RAW_MAX, RAW_MIN, SAMPLE_INTERVAL_S, decode_pressure, reserve_spi
+    from record_pressure import RAW_MAX, RAW_MIN, decode_pressure, reserve_spi
+
+
+SAMPLE_INTERVAL_S = 0.010
+OPENING_MIN_S = 0.020
+RETRY_INTERVAL_S = 0.020
+
+
+def wait_next(previous: float, deadline: Optional[float] = None) -> None:
+    """Compensar el tiempo de lectura sin acumular muestras atrasadas."""
+    target = previous + SAMPLE_INTERVAL_S
+    if deadline is not None:
+        target = min(target, deadline)
+    delay = target - time.monotonic()
+    if delay > 0:
+        time.sleep(delay)
 
 
 class Output(Protocol):
@@ -22,22 +40,72 @@ class Output(Protocol):
 
 
 def run_cycle(
-    pump: Output, valves: Sequence[Output], read: Callable[[], Sequence[int]], file: TextIO
+    pump: Output, valves: Sequence[Output], read: Callable[[], Sequence[int]], file: TextIO,
+    *, opening_ms: float = 0, retry_stale: bool = False,
 ) -> None:
     """Ejecutar una vez. El propietario de las salidas debe mantener su estado final."""
     writer = csv.writer(file)
-    writer.writerow(("phase", "elapsed_s", "since_close_s", "pressure_cmh2o", "raw_pressure", "status", "error"))
+    if not isfinite(opening_ms) or opening_ms < 0:
+        raise ValueError("Tiempo de apertura inválido")
+    writer.writerow(("phase", "elapsed_s", "since_close_s", "pressure_cmh2o", "raw_pressure",
+                     "status", "error", "median5_cmh2o", "command", "command_end_s",
+                     "median3_cmh2o", "since_pump_on_s"))
     file.flush()
     start = time.monotonic()
     closed = None
     rows = []
     writing = False
-    watchdog = Timer(5.0, pump.off)
+    pump_started = None
+    control = deque(maxlen=3)
+    median3 = None
+
+    def save_rows() -> None:
+        """Conservar la mediana de cinco para comparar con ensayos anteriores."""
+        window = deque(maxlen=5)
+        previous = None
+        for row in rows:
+            phase, elapsed, _, value, raw, status, _, command, end, median3 = row
+            if phase != previous:
+                window.clear()
+            previous = phase
+            filtered = None
+            if status == 0 and RAW_MIN <= raw <= RAW_MAX:
+                window.append(value)
+                if len(window) == 5:
+                    filtered = median(window)
+            else:
+                window.clear()
+            since_pump = elapsed - (pump_started - start) if phase == "llenado" else None
+            writer.writerow((*row[:7], filtered, command, end, median3, since_pump))
+
+    def order(name: str, action: Callable[[], None]) -> float:
+        before = time.monotonic()
+        try:
+            action()
+        finally:
+            after = time.monotonic()
+            rows.append(("orden", before - start, None, None, None, None, "", name, after - start, None))
+        return after
+
+    watchdog = Timer(5.0, order, args=("apagar_bomba_timer", pump.off))
 
     def sample(phase: str) -> float:
-        status, raw, pressure = decode_pressure(read())
-        now = time.monotonic()
-        rows.append((phase, now - start, None if closed is None else now - closed, pressure, raw, status, ""))
+        nonlocal median3
+        # Nunca esperar una nueva conversión con la bomba encendida.
+        retries = 2 if retry_stale and phase in ("inicial", "apertura") else 0
+        for attempt in range(retries + 1):
+            status, raw, pressure = decode_pressure(read())
+            now = time.monotonic()
+            median3 = None
+            if phase == "llenado" and pressure is not None and RAW_MIN <= raw <= RAW_MAX:
+                control.append(pressure)
+                if len(control) == 3:
+                    median3 = median(control)
+            rows.append((phase, now - start, None if closed is None else now - closed,
+                         pressure, raw, status, "", "", None, median3))
+            if status != 2 or attempt == retries:
+                break
+            time.sleep(RETRY_INTERVAL_S)
         if pressure is None or not RAW_MIN <= raw <= RAW_MAX:
             raise RuntimeError("Lectura P1 inválida")
         if pressure >= 45.0:
@@ -45,74 +113,85 @@ def run_cycle(
         return pressure
 
     try:
-        pump.off()
-        for valve in valves:
-            valve.off()
+        order("apagar_bomba", pump.off)
+        for i, valve in enumerate(valves, 1):
+            order(f"cerrar_v{i}", valve.off)
         if sample("inicial") >= 35:
             raise RuntimeError("P1 ya alcanzó el objetivo")
-        valves[0].on()
-        if sample("apertura") >= 35:
-            raise RuntimeError("Presión residual al abrir V1")
+        opened = order("abrir_v1", valves[0].on)
+        # Separar conversiones aunque no se conozca el tiempo mecánico.
+        ready = opened + max(OPENING_MIN_S, opening_ms / 1000)
+        next_check = opened
+        while True:
+            wait_next(next_check)
+            next_check = time.monotonic()
+            if sample("apertura") >= 35:
+                raise RuntimeError("Presión residual al abrir V1")
+            if time.monotonic() >= ready:
+                break
         deadline = time.monotonic() + 5.0
         watchdog.start()
         if time.monotonic() >= deadline:
             raise TimeoutError("Tiempo agotado antes del arranque")
-        pump.on()
+        pump_started = order("encender_bomba", pump.on)
         while True:
+            tick = time.monotonic()
+            if tick >= deadline:
+                raise TimeoutError("Llenado agotado")
+            sample("llenado")
             if time.monotonic() >= deadline:
                 raise TimeoutError("Llenado agotado")
-            pressure = sample("llenado")
-            if time.monotonic() >= deadline:
-                raise TimeoutError("Llenado agotado")
-            if pressure >= 35.0:
+            if median3 is not None and median3 >= 35.0:
                 break
-            time.sleep(min(SAMPLE_INTERVAL_S, max(0.0, deadline - time.monotonic())))
-        pump.off()
+            wait_next(tick, deadline)
+        order("apagar_bomba", pump.off)
         watchdog.cancel()
-        valves[0].off()
-        closed = time.monotonic()
+        closed = order("cerrar_v1", valves[0].off)
         while True:
+            tick = time.monotonic()
             sample("registro")
             if rows[-1][2] >= 20.0:
                 break
-            time.sleep(SAMPLE_INTERVAL_S)
+            wait_next(tick)
+        watchdog.join()
         writing = True
-        writer.writerows(rows)
+        save_rows()
         file.flush()
     except BaseException as error:
         # Intentar todas las salidas incluso si una de ellas falla.
         failures = []
-        for action in [pump.off, *(valve.on for valve in valves)]:
+        actions = [("apagar_bomba", pump.off)]
+        actions.extend((f"abrir_v{i}", valve.on) for i, valve in enumerate(valves, 1))
+        for name, action in actions:
             try:
-                action()
+                order(name, action)
             except Exception as exc:
                 failures.append(str(exc))
+        watchdog.cancel()
+        if watchdog.ident is not None:
+            watchdog.join()
         if not writing:
-            writer.writerows(rows)
+            save_rows()
         writer.writerow(("interrumpido", time.monotonic() - start, "", "", "", "",
-                         f"{type(error).__name__}: {error}"))
+                         f"{type(error).__name__}: {error}", "", "", "", "", ""))
         file.flush()
         if failures:
             raise RuntimeError(f"Fallo de salidas: {failures}") from error
         raise
-    finally:
-        watchdog.cancel()
-        if watchdog.ident is not None:
-            watchdog.join()
 
 
 def interrupt(signum: int, frame: object) -> None:
     raise KeyboardInterrupt
 
 
-def supervised_cycle(output: Path) -> int:
+def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool) -> int:
     import spidev
     from gpiozero import DigitalOutputDevice
 
     if not sys.stdin.isatty():
         raise RuntimeError("Se requiere una terminal presencial")
     print("BANCO REAL. Sin P0 ni venteo. Una falla puede comunicar V1–V4.")
-    if input("Con alimentación de actuadores cortada, escribí PREPARAR: ") != "PREPARAR":
+    if input("Con alimentación de actuadores cortada, prepará con P + Enter: ").strip().upper() != "P":
         return 2
     with ExitStack() as stack:
         stack.enter_context(reserve_spi())
@@ -140,10 +219,10 @@ def supervised_cycle(output: Path) -> int:
         stack.callback(signal.signal, signal.SIGINT, signal.getsignal(signal.SIGINT))
         try:
             print(f"P1 inicial: {pressure:.2f} cmH₂O. Verificá descarga y corte independiente.")
-            if input("Con el banco verificado y alimentado, escribí INICIAR: ") != "INICIAR":
+            if input("Con el banco verificado y alimentado, iniciá con I + Enter: ").strip().upper() != "I":
                 return 2
             print("Ciclo en curso. Ctrl+C solicita cancelación.", flush=True)
-            run_cycle(pump, valves, read, file)
+            run_cycle(pump, valves, read, file, opening_ms=opening_ms, retry_stale=retry_stale)
             print(f"Registro completo: {output}. La carga puede seguir presurizada.")
         except BaseException as error:
             print(f"Ciclo interrumpido: {type(error).__name__} {error}", file=sys.stderr)
@@ -155,7 +234,7 @@ def supervised_cycle(output: Path) -> int:
                 pump.off()
             finally:
                 print("Cortá la alimentación de actuadores. Puede quedar presión residual.", flush=True)
-                while input("Confirmá el corte con CORTADA para liberar GPIO: ") != "CORTADA":
+                while input("Confirmá el corte con C + Enter para liberar GPIO: ").strip().upper() != "C":
                     pass
     return 0
 
@@ -165,9 +244,15 @@ def main() -> int:
     parser.add_argument("output", type=Path, metavar="ARCHIVO.csv")
     parser.add_argument("--experimental", action="store_true", required=True,
                         help="Ejecutar un ciclo físico supervisado en la Raspberry Pi")
+    parser.add_argument("--opening-ms", type=float, default=0,
+                        help="Tiempo de apertura verificado de V1 en ms (mínimo 20 ms)")
+    parser.add_argument("--retry-stale", action="store_true",
+                        help="Solo para P1 con estado 2 confirmado como dato repetido")
     args = parser.parse_args()
+    if not isfinite(args.opening_ms) or args.opening_ms < 0:
+        parser.error("Tiempo de apertura inválido")
     try:
-        return supervised_cycle(args.output)
+        return supervised_cycle(args.output, args.opening_ms, args.retry_stale)
     except KeyboardInterrupt:
         return 130
     except Exception as error:

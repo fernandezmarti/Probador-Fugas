@@ -131,8 +131,12 @@ contra sobrepresión.
 python3 scripts/bench_v1.py simulacion-v1.csv
 ```
 
-Usa solo la biblioteca estándar. Simula abrir V1 y encender la bomba hasta
-35 cmH₂O, apagar la bomba y cerrar V1. El CSV nuevo incluye los eventos y
+Usa solo la biblioteca estándar. El controlador virtual abre V1 y simula el
+llenado hasta que la mediana móvil de cinco muestras alcanza 35 cmH₂O.
+El límite instantáneo de 60 cmH₂O tiene prioridad incluso en la primera
+lectura. El tiempo máximo virtual es de 5 s. Estos criterios son exclusivos
+del simulador. Al alcanzar el objetivo, simula apagar la bomba y cerrar V1.
+El CSV nuevo incluye los eventos y
 1001 muestras ficticias desde el cierre hasta los 20 s inclusive, cada 20 ms
 de reloj virtual. No accede a GPIO ni SPI y no requiere P0 ni V5.
 
@@ -144,6 +148,10 @@ del montaje. No acreditan la conformidad de un producto. La simulación con
 reloj virtual genera datos ficticios y se mantiene separada.
 
 ### Ciclo automático experimental con P1
+
+En el [montaje de la FA0520E](HARDWARE.md#banco-supervisado-con-p1), el puerto
+metálico está tapado. Verificar la estanqueidad de esa conexión y la retención
+de la rama. El script no verifica la posición de V1.
 
 Solo para el [banco con P1](HARDWARE.md#banco-supervisado-con-p1) y con supervisión
 presencial. Acciona salidas reales. La GUI sigue en simulación. En Raspberry Pi OS
@@ -157,17 +165,21 @@ arriba de V1 cerrada. El corte manual no garantiza la descarga.
 python3 scripts/run_bench_v1.py --experimental ensayo01.csv
 ```
 
-1. Con la alimentación de actuadores cortada, escribir `PREPARAR`. El script
+Las confirmaciones aceptan mayúsculas y minúsculas. Pulsar Enter después de cada letra.
+
+1. Con la alimentación de actuadores cortada, escribir `P` para preparar. El script
    reserva SPI0/CE0, configura las salidas inactivas y lee P1. Usar un CSV nuevo.
 2. Verificar P1, el estado de las ramas y el corte independiente. Solo con el
-   banco listo y alimentado, escribir `INICIAR`. Se ejecuta un único ciclo.
-3. V1 abre y la bomba llena hasta 35 cmH₂O. Se ordena apagar la bomba y
+   banco listo y alimentado, escribir `I` para iniciar. Se ejecuta un único ciclo.
+3. Se ordena abrir V1. Tras la espera y los controles previos, se enciende
+   la bomba. Cuando la mediana de las tres últimas lecturas de llenado
+   alcanza 35 cmH₂O, se ordena apagar la bomba y
    cerrar V1. El registro posterior dura al menos 20 s. Ctrl+C solicita cancelar.
    Ante cancelación o fallo del ciclo (incluidos 5 s de llenado, P1 inválida o
    P1 ≥ 45 cmH₂O), se intenta apagar la bomba y abrir V1–V4. Esto comunica
    las ramas y puede transferir presión entre cargas.
 4. Al finalizar o interrumpir, cortar alimentación de actuadores y escribir
-   `CORTADA` antes de liberar GPIO. Verificar presión residual por separado.
+   `C` para confirmar el corte antes de liberar GPIO. Verificar presión residual por separado.
    Mantener la terminal abierta durante todo el proceso.
 
 Pruebas de escritorio con dispositivos ficticios:
@@ -175,6 +187,27 @@ Pruebas de escritorio con dispositivos ficticios:
 
 El controlador comprueba P1 durante el llenado y los 20 s tras la orden de
 cierre. El CSV distingue el tiempo total y el transcurrido desde esa orden.
+
+- El ciclo usa un período nominal de 10 ms, compensando el tiempo de lectura.
+  La bomba espera al menos 20 ms desde el fin de la orden de abrir V1.
+  Con `--opening-ms` se puede ampliar la espera. Durante ese intervalo se
+  comprueba P1 sin alimentar la ventana de control. Una lectura de 35 cmH₂O
+  o más antes del arranque impide encender la bomba.
+  Los 20 ms no representan una especificación mecánica de V1.
+- `--retry-stale` permite dos reintentos espaciados 20 ms solo en las etapas
+  inicial y de apertura del ciclo. Usarlo únicamente tras confirmar que el
+  estado 2 de P1 significa dato repetido. Por defecto todo estado inválido
+  interrumpe el ciclo. El llenado y el registro conservan ese comportamiento.
+- Las filas `orden` registran la llamada GPIO en `command`, con inicio y fin
+  relativos al ciclo en `elapsed_s` y `command_end_s`. Una orden puede fallar.
+  Filtrar por fase para analizar únicamente las muestras.
+- `pressure_cmh2o` conserva la lectura instantánea. `median5_cmh2o` usa cinco
+  muestras válidas consecutivas de cada fase y queda vacía hasta reunirlas.
+  `median3_cmh2o` registra el valor usado para controlar el llenado a partir
+  de la tercera muestra. `since_pump_on_s` mide segundos desde el retorno
+  de la orden de encendido, sin confirmar el arranque mecánico. El límite
+  instantáneo de 45 cmH₂O se verifica incluso antes de completar la ventana.
+
 Acumula las muestras en memoria hasta terminar o capturar una excepción,
 por lo que una pérdida de energía puede impedir guardar los datos.
 El temporizador de software de 5 s depende del proceso y del sistema operativo.

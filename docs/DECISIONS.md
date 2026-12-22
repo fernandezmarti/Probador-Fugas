@@ -42,3 +42,11 @@ La habilitación física se evalúa por separado según [AGENTS.md](../AGENTS.md
 Por autorización del operador, el ciclo automático está disponible únicamente
 desde el script experimental con confirmación presencial. La GUI conserva
 el simulador. La disponibilidad del script no acredita la validación del banco.
+
+Para el ciclo experimental, el objetivo de llenado usa una mediana móvil
+de tres muestras con período nominal de 10 ms. La ventana empieza vacía
+al encender la bomba. Los controles previos y el límite de sobrepresión
+usan P1 instantánea. La mediana de cinco se conserva para comparar registros.
+La espera mínima de apertura de V1 sigue siendo 20 ms, independiente del
+muestreo. El temporizador de cinco segundos se arma antes de ordenar el
+encendido. Los tiempos de las órdenes GPIO no confirman el movimiento físico.

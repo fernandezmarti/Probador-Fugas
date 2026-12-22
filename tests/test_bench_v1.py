@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from scripts import record_pressure, run_bench_v1
-from scripts.bench_v1 import simulate
+from scripts.bench_v1 import SimulatedFill, simulate
 
 
 def test_threshold_and_isolation_order() -> None:
@@ -17,9 +17,27 @@ def test_threshold_and_isolation_order() -> None:
     assert [row[2] for row in rows[:2]] == ["abrir_v1", "encender_bomba"]
     index = next(i for i, row in enumerate(rows) if row[3] >= 35)
     assert rows[index][3:] == (35, True, True)
-    stop, close = rows[index + 1:index + 3]
-    assert stop[2:] == ("apagar_bomba", 35, False, True)
-    assert close[2:] == ("cerrar_v1", 35, False, False)
+    assert [row[3] for row in rows[index-2:index+3]] == [34.5, 34.75, 35, 35.25, 35.5]
+    stop, close = rows[index + 3:index + 5]
+    assert stop[2:] == ("apagar_bomba", 35.5, False, True)
+    assert close[2:] == ("cerrar_v1", 35.5, False, False)
+
+
+def test_simulated_fill_rejects_two_spikes_and_slides() -> None:
+    controller = SimulatedFill()
+    for i, p in enumerate([15, 59, 20, 36, 22]):
+        assert controller.update(i * 20, p) == "llenado"
+    assert controller.update(100, 35) == "objetivo"
+
+
+def test_simulated_peak_precedes_filter() -> None:
+    assert SimulatedFill().update(0, 60) == "sobrepresión"
+    controller = SimulatedFill()
+    for i in range(4):
+        assert controller.update(i * 20, 36) == "llenado"
+    assert controller.update(80, 61) == "sobrepresión"
+    assert SimulatedFill().update(5000, 32) == "tiempo"
+    assert SimulatedFill().update(0, float("nan")) == "error"
 
 
 def test_full_window_from_closure() -> None:
@@ -60,7 +78,7 @@ def test_requires_experimental_flag(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: bool) -> None:
     state = {}
     clock = 0.0
-    answers = iter(["PREPARAR", "INICIAR", "CORTADA"])
+    answers = iter(["p", "i", "c"] if cancel else ["P", "I", "C"])
 
     def sleep(seconds: float) -> None:
         nonlocal clock
@@ -68,9 +86,9 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
 
     def answer(prompt: str) -> str:
         value = next(answers)
-        if value == "INICIAR":
+        if value.upper() == "I":
             assert state == dict.fromkeys([27, 2, 3, 4, 17], False)
-        if value == "CORTADA":
+        if value.upper() == "C":
             assert not state[27]
             assert all(state[pin] == cancel for pin in (2, 3, 4, 17))
         return value
@@ -146,4 +164,85 @@ def test_controller(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
         assert events[-5:] == [("pump", False)] + [(str(i), True) for i in range(1, 5)]
         assert "interrumpido" in output.getvalue()
         if scenario == "timeout":
-            assert clock == 5
+            assert clock == pytest.approx(5 + run_bench_v1.OPENING_MIN_S)
+
+
+@pytest.mark.parametrize("scenario", ["median", "stale", "persistent", "disabled", "during", "peak"])
+def test_opening_and_logging(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
+    clock = 0.0
+    output = StringIO()
+    device = SimpleNamespace(on=lambda: None, off=lambda: None)
+    stale = 0xA000
+    extra = {"stale": [stale], "persistent": [stale]*3, "disabled": [stale]}
+    last = {"during": stale, "peak": 0x2800}.get(scenario, 0x2600)
+    opening = [0x2000] * (2 if scenario == "stale" else 4)
+    frames = iter([0x2000, *extra.get(scenario, []), *opening,
+                   0x2000, 0x2100, 0x2300, 0x2200, last, 0x2600])
+
+    def sleep(seconds: float) -> None:
+        nonlocal clock
+        clock += seconds
+
+    monkeypatch.setattr(run_bench_v1, "time", SimpleNamespace(monotonic=lambda: clock, sleep=sleep))
+    success = scenario in ("median", "stale")
+    with nullcontext() if success else pytest.raises(RuntimeError):
+        run_bench_v1.run_cycle(device, [device]*4, lambda: next(frames, 0x2000).to_bytes(2, "big"),
+                               output, opening_ms=40, retry_stale=scenario != "disabled")
+    rows = list(csv.DictReader(StringIO(output.getvalue())))
+    commands = [r for r in rows if r["command"]]
+    starts = [r for r in commands if r["command"] == "encender_bomba"]
+    if scenario in ("persistent", "disabled"):
+        assert not starts
+        assert sum(r["status"] == "2" for r in rows) == (3 if scenario == "persistent" else 1)
+        return
+    assert float(starts[0]["elapsed_s"]) >= .04
+    if not success:
+        assert rows[-1]["phase"] == "interrumpido"
+        assert sum(r["phase"] == "llenado" for r in rows) == 5
+        return
+    fill = [r for r in rows if r["phase"] == "llenado"]
+    register = [r for r in rows if r["phase"] == "registro"]
+    if scenario == "median":
+        assert fill[4]["median5_cmh2o"] == fill[3]["pressure_cmh2o"]
+    assert all(not row["median5_cmh2o"] for row in register[:4])
+    assert register[4]["median5_cmh2o"] == register[0]["pressure_cmh2o"]
+    assert [r["command"] for r in commands[-2:]] == ["apagar_bomba", "cerrar_v1"]
+
+
+def test_median_starts_with_pump_and_ignores_isolated_peak(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = 0.0
+    running = False
+    output = StringIO()
+    frames = iter([0x2600, 0x2000, 0x2000, 0x2600, 0x2600])
+
+    def sleep(seconds: float) -> None:
+        nonlocal clock
+        clock += seconds
+
+    def start() -> None:
+        nonlocal running
+        running = True
+
+    def stop() -> None:
+        nonlocal running
+        running = False
+
+    def read() -> bytes:
+        sleep(.001)
+        return (next(frames) if running else 0x2000).to_bytes(2, "big")
+
+    monkeypatch.setattr(run_bench_v1, "time", SimpleNamespace(monotonic=lambda: clock, sleep=sleep))
+    valve = SimpleNamespace(on=lambda: None, off=lambda: None)
+    run_bench_v1.run_cycle(SimpleNamespace(on=start, off=stop), [valve]*4, read, output)
+    rows = list(csv.DictReader(StringIO(output.getvalue())))
+    commands = {r["command"]: r for r in rows if r["command"]}
+    opened = float(commands["abrir_v1"]["command_end_s"])
+    assert float(commands["encender_bomba"]["elapsed_s"]) - opened >= .020
+    fill = [r for r in rows if r["phase"] == "llenado"]
+    assert [float(r["since_pump_on_s"]) for r in fill] == pytest.approx([.001,.011,.021,.031,.041])
+    assert all(not r["median3_cmh2o"] for r in fill[:2])
+    assert float(fill[2]["median3_cmh2o"]) < 35 <= float(fill[-1]["median3_cmh2o"])
+    assert all(not r["median3_cmh2o"] for r in rows if r["phase"] != "llenado")
+    post = [float(r["since_close_s"]) for r in rows if r["phase"] == "registro"]
+    assert post[1] - post[0] == pytest.approx(.010)
+    assert post[-2] < 20 <= post[-1]

@@ -27,3 +27,18 @@
   respectivamente, a través de los canales 1 a 4 del TBD62083APG. Cada
   sensor de presión queda entre la válvula de su rama y la carga. El
   [mapa de hardware](../HARDWARE.md) registra el cableado.
+- Se acuerda evaluar [P0 y V5 en el colector común](../HARDWARE.md#propuesta-de-supervisión-y-venteo-del-colector)
+  para supervisar la salida de la bomba y descargar la presión residual.
+  P1–P4 mantienen la medición individual. La propuesta queda pendiente de
+  validación en banco y de aprobación de los esquemas y las protecciones.
+
+## Ensayos experimentales supervisados
+
+El banco con P1 pertenece a esta categoría de desarrollo. La clasificación
+no añade requisitos de seguridad ni requiere un protocolo de producción.
+Las mediciones sirven para caracterizar el banco y evaluar el ciclo.
+La habilitación física se evalúa por separado según [AGENTS.md](../AGENTS.md).
+
+Por autorización del operador, el ciclo automático está disponible únicamente
+desde el script experimental con confirmación presencial. La GUI conserva
+el simulador. La disponibilidad del script no acredita la validación del banco.

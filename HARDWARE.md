@@ -56,9 +56,50 @@ El pin 9 es GND. El pin 10 (COMMON) es el común de los diodos de protección. P
 
 Una bomba alimenta un colector común con cuatro ramas. En cada rama, la válvula V1–V4 está antes del punto de medición P1–P4 y de la carga correspondiente. Al cerrar la válvula, el punto de medición queda del lado de la carga. El diagrama muestra el reposo con la bomba apagada y las cuatro válvulas cerradas, y pide comprobar la presión inicial antes del ensayo.
 
-## Datos necesarios antes de integrar el control físico
+En el montaje actual, la carga se despresuriza al desconectarla manualmente. La quinta válvula queda en reserva.
 
-En el montaje actual, la carga se despresuriza al desconectarla manualmente. La quinta válvula queda en reserva. Se evalúa agregar una bomba de vacío para automatizar la despresurización o realizar ciclos con presión negativa.
+## Banco supervisado con P1
+
+El operador confirmó bomba BCM 27 activa en HIGH, V1–V4 normalmente cerradas
+y activas en HIGH, y P1 en SPI0/CE0 con la conversión calibrada indicada arriba.
+Estos datos corresponden a este banco. No hay P0, válvula de venteo común ni
+protección independiente instalada.
+
+El objetivo es 35 cmH₂O, con un máximo de 5 s de llenado y fallo desde
+45 cmH₂O en P1. Al alcanzar el objetivo se ordena apagar la bomba, cerrar V1
+y registrar 20 s desde la orden de cierre. Ante fallo o cancelación se solicita
+apagar la bomba y abrir V1–V4. Esta respuesta requiere validación física.
+Abrir las ramas puede comunicar cargas sin descargar a la atmósfera. Al cortar
+la alimentación las válvulas se cierran y puede quedar presión atrapada.
+Si V1 no abre, P1 no mide la presión de salida de la bomba.
+
+El operador midió 60 cmH₂O en una prueba de 60 s con las válvulas cerradas.
+Es una observación de ese montaje, sin garantía de presión máxima de la bomba.
+Para las sondas informó una presión de trabajo de 30–40 cmH₂O y deformación
+a 180–200 cmH₂O. Queda por confirmar por modelo la presión transitoria admisible
+y su duración, en particular porque el umbral de fallo de 45 cmH₂O supera
+el extremo superior del rango de trabajo.
+
+## Propuesta de supervisión y venteo del colector
+
+Esquema conceptual pendiente de validación. P0 y V5 se conectan al colector común, antes de las cuatro válvulas de aislamiento.
+
+```text
+Bomba ── Colector ──┬── P0
+                    ├── V5 ── Atmósfera
+                    ├── V1 ── P1 ── Carga 1
+                    ├── V2 ── P2 ── Carga 2
+                    ├── V3 ── P3 ── Carga 3
+                    └── V4 ── P4 ── Carga 4
+```
+
+**P0** mediría la presión de salida de la bomba incluso con todas las ramas aisladas. Si durante el llenado sube P0 y la presión del puerto seleccionado permanece estable, habría que investigar una válvula cerrada, una obstrucción o un fallo de medición antes de atribuir el problema al producto.
+
+**V5** permitiría ventear el colector entre ensayos y evaluar la descarga individual de una carga comunicada con él. P0 permitiría verificar la descarga del colector. Una carga aislada puede seguir presurizada y requiere verificación en su propio sensor P1–P4.
+
+El venteo atmosférico no genera vacío. La necesidad de una bomba de vacío depende de los tiempos de descarga y de si se requieren ciclos de presión negativa. Ni P0 ni V5 sustituyen una protección independiente contra sobrepresión.
+
+## Datos necesarios antes de integrar el control físico
 
 - Confirmar que el motor usa el canal I5/O5 y el tipo normalmente abierto o cerrado de cada válvula.
 - Medir corriente de arranque, régimen y bloqueo del motor y corriente de las bobinas. Si se ensaya con 5 V, medir la tensión en cada carga con el driver y comprobar arranque, accionamiento y temperatura. Dimensionar fuente, cableado, desacoplo y protecciones con esos resultados.
@@ -66,6 +107,12 @@ En el montaje actual, la carga se despresuriza al desconectarla manualmente. La 
 - Definir escala y calibración de presión, límites y secuencias por modelo. Registrar los datos del ensayo físico en perfiles propios y versionados.
 
 ## Integración en el repositorio
+
+El [ciclo experimental](README.md#ciclo-automático-experimental-con-p1) usa
+`scripts/run_bench_v1.py` con GPIO Zero y SPI0/CE0, sin P0 ni venteo común.
+Comparte un bloqueo exclusivo de SPI con el registrador pasivo del proyecto.
+La orden de cierre no tiene realimentación de posición. El temporizador
+del proceso no cubre un bloqueo del sistema operativo ni una pérdida de energía.
 
 El registrador independiente `scripts/record_pressure.py` usa la configuración
 de prueba de un sensor y guarda las lecturas en CSV para analizar el banco.

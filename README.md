@@ -112,3 +112,70 @@ en cmH₂O, conteo crudo y estado. Si el estado es distinto de cero, guarda los
 datos crudos y deja vacía la presión. Detener con Ctrl+C. Si el archivo ya
 existe, elegir otro nombre. El script usa la escala del ensayo de banco
 documentada en `HARDWARE.md`, pendiente de contrastar con la ficha del sensor.
+
+Para registrar P1 en SPI0/CE0 sin controlar la bomba ni V1:
+
+```sh
+python3 scripts/record_pressure.py --v1-passive p1.csv
+```
+
+Guarda también el llenado. La primera lectura de estado cero de al menos
+35 cmH₂O inicia la ventana. El archivo incluye la primera lectura a los 20 s
+o después. El registrador desconoce el instante de cierre de V1. Si no se
+detecta el umbral, sigue registrando hasta Ctrl+C. No aporta protección
+contra sobrepresión.
+
+### Simulación del banco con V1 y P1
+
+```sh
+python3 scripts/bench_v1.py simulacion-v1.csv
+```
+
+Usa solo la biblioteca estándar. Simula abrir V1 y encender la bomba hasta
+35 cmH₂O, apagar la bomba y cerrar V1. El CSV nuevo incluye los eventos y
+1001 muestras ficticias desde el cierre hasta los 20 s inclusive, cada 20 ms
+de reloj virtual. No accede a GPIO ni SPI y no requiere P0 ni V5.
+
+## Ensayos experimentales supervisados
+
+Esta categoría incluye el registro pasivo de P1 y la evaluación del ciclo de
+V1 en el banco. Los CSV experimentales se usan para estudiar el comportamiento
+del montaje. No acreditan la conformidad de un producto. La simulación con
+reloj virtual genera datos ficticios y se mantiene separada.
+
+### Ciclo automático experimental con P1
+
+Solo para el [banco con P1](HARDWARE.md#banco-supervisado-con-p1) y con supervisión
+presencial. Acciona salidas reales. La GUI sigue en simulación. En Raspberry Pi OS
+se necesita SPI0 habilitado, acceso a GPIO y SPI, y los paquetes de Python
+`gpiozero` y `spidev` (paquetes del sistema `python3-gpiozero` y `python3-spidev`).
+Verificar en destino la protección independiente, el estado de arranque y el
+comportamiento ante fallos antes de presurizar. P1 no detecta presión aguas
+arriba de V1 cerrada. El corte manual no garantiza la descarga.
+
+```sh
+python3 scripts/run_bench_v1.py --experimental ensayo01.csv
+```
+
+1. Con la alimentación de actuadores cortada, escribir `PREPARAR`. El script
+   reserva SPI0/CE0, configura las salidas inactivas y lee P1. Usar un CSV nuevo.
+2. Verificar P1, el estado de las ramas y el corte independiente. Solo con el
+   banco listo y alimentado, escribir `INICIAR`. Se ejecuta un único ciclo.
+3. V1 abre y la bomba llena hasta 35 cmH₂O. Se ordena apagar la bomba y
+   cerrar V1. El registro posterior dura al menos 20 s. Ctrl+C solicita cancelar.
+   Ante cancelación o fallo del ciclo (incluidos 5 s de llenado, P1 inválida o
+   P1 ≥ 45 cmH₂O), se intenta apagar la bomba y abrir V1–V4. Esto comunica
+   las ramas y puede transferir presión entre cargas.
+4. Al finalizar o interrumpir, cortar alimentación de actuadores y escribir
+   `CORTADA` antes de liberar GPIO. Verificar presión residual por separado.
+   Mantener la terminal abierta durante todo el proceso.
+
+Pruebas de escritorio con dispositivos ficticios:
+`python -m pytest -q tests/test_bench_v1.py`.
+
+El controlador comprueba P1 durante el llenado y los 20 s tras la orden de
+cierre. El CSV distingue el tiempo total y el transcurrido desde esa orden.
+Acumula las muestras en memoria hasta terminar o capturar una excepción,
+por lo que una pérdida de energía puede impedir guardar los datos.
+El temporizador de software de 5 s depende del proceso y del sistema operativo.
+Quedan pendientes la protección independiente y la validación del estado seguro.

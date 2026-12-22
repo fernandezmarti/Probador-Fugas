@@ -164,7 +164,10 @@ def test_controller(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
         assert events[-5:] == [("pump", False)] + [(str(i), True) for i in range(1, 5)]
         assert "interrumpido" in output.getvalue()
         if scenario == "timeout":
-            assert clock == pytest.approx(5 + run_bench_v1.OPENING_MIN_S)
+            rows = list(csv.DictReader(StringIO(output.getvalue())))
+            start = next(float(r["elapsed_s"]) for r in rows if r["command"] == "encender_bomba")
+            assert start >= .100
+            assert clock - start == pytest.approx(5)
 
 
 @pytest.mark.parametrize("scenario", ["median", "stale", "persistent", "disabled", "during", "peak"])
@@ -175,7 +178,7 @@ def test_opening_and_logging(monkeypatch: pytest.MonkeyPatch, scenario: str) -> 
     stale = 0xA000
     extra = {"stale": [stale], "persistent": [stale]*3, "disabled": [stale]}
     last = {"during": stale, "peak": 0x2800}.get(scenario, 0x2600)
-    opening = [0x2000] * (2 if scenario == "stale" else 4)
+    opening = [0x2000] * (11 if scenario == "stale" else 13)
     frames = iter([0x2000, *extra.get(scenario, []), *opening,
                    0x2000, 0x2100, 0x2300, 0x2200, last, 0x2600])
 
@@ -187,7 +190,7 @@ def test_opening_and_logging(monkeypatch: pytest.MonkeyPatch, scenario: str) -> 
     success = scenario in ("median", "stale")
     with nullcontext() if success else pytest.raises(RuntimeError):
         run_bench_v1.run_cycle(device, [device]*4, lambda: next(frames, 0x2000).to_bytes(2, "big"),
-                               output, opening_ms=40, retry_stale=scenario != "disabled")
+                               output, opening_ms=125, retry_stale=scenario != "disabled")
     rows = list(csv.DictReader(StringIO(output.getvalue())))
     commands = [r for r in rows if r["command"]]
     starts = [r for r in commands if r["command"] == "encender_bomba"]
@@ -195,7 +198,7 @@ def test_opening_and_logging(monkeypatch: pytest.MonkeyPatch, scenario: str) -> 
         assert not starts
         assert sum(r["status"] == "2" for r in rows) == (3 if scenario == "persistent" else 1)
         return
-    assert float(starts[0]["elapsed_s"]) >= .04
+    assert float(starts[0]["elapsed_s"]) >= .125
     if not success:
         assert rows[-1]["phase"] == "interrumpido"
         assert sum(r["phase"] == "llenado" for r in rows) == 5
@@ -237,7 +240,8 @@ def test_median_starts_with_pump_and_ignores_isolated_peak(monkeypatch: pytest.M
     rows = list(csv.DictReader(StringIO(output.getvalue())))
     commands = {r["command"]: r for r in rows if r["command"]}
     opened = float(commands["abrir_v1"]["command_end_s"])
-    assert float(commands["encender_bomba"]["elapsed_s"]) - opened >= .020
+    delay = float(commands["encender_bomba"]["elapsed_s"]) - opened
+    assert .100 <= delay < .111
     fill = [r for r in rows if r["phase"] == "llenado"]
     assert [float(r["since_pump_on_s"]) for r in fill] == pytest.approx([.001,.011,.021,.031,.041])
     assert all(not r["median3_cmh2o"] for r in fill[:2])

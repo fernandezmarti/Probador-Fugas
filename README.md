@@ -189,11 +189,11 @@ El controlador comprueba P1 durante el llenado y los 20 s tras la orden de
 cierre. El CSV distingue el tiempo total y el transcurrido desde esa orden.
 
 - El ciclo usa un período nominal de 10 ms, compensando el tiempo de lectura.
-  La bomba espera al menos 20 ms desde el fin de la orden de abrir V1.
+  La bomba espera al menos 100 ms desde el fin de la orden de abrir V1.
   Con `--opening-ms` se puede ampliar la espera. Durante ese intervalo se
   comprueba P1 sin alimentar la ventana de control. Una lectura de 35 cmH₂O
   o más antes del arranque impide encender la bomba.
-  Los 20 ms no representan una especificación mecánica de V1.
+  Los 100 ms no representan una especificación mecánica de V1.
 - `--retry-stale` permite dos reintentos espaciados 20 ms solo en las etapas
   inicial y de apertura del ciclo. Usarlo únicamente tras confirmar que el
   estado 2 de P1 significa dato repetido. Por defecto todo estado inválido

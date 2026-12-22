@@ -47,6 +47,6 @@ Para el ciclo experimental, el objetivo de llenado usa una mediana móvil
 de tres muestras con período nominal de 10 ms. La ventana empieza vacía
 al encender la bomba. Los controles previos y el límite de sobrepresión
 usan P1 instantánea. La mediana de cinco se conserva para comparar registros.
-La espera mínima de apertura de V1 sigue siendo 20 ms, independiente del
+La espera mínima de apertura de V1 se amplió de 20 a 100 ms, independiente del
 muestreo. El temporizador de cinco segundos se arma antes de ordenar el
 encendido. Los tiempos de las órdenes GPIO no confirman el movimiento físico.

@@ -20,7 +20,7 @@ else:
 
 
 SAMPLE_INTERVAL_S = 0.010
-OPENING_MIN_S = 0.020
+OPENING_MIN_S = 0.100
 RETRY_INTERVAL_S = 0.020
 
 
@@ -245,7 +245,7 @@ def main() -> int:
     parser.add_argument("--experimental", action="store_true", required=True,
                         help="Ejecutar un ciclo físico supervisado en la Raspberry Pi")
     parser.add_argument("--opening-ms", type=float, default=0,
-                        help="Tiempo de apertura verificado de V1 en ms (mínimo 20 ms)")
+                        help="Espera tras ordenar la apertura de V1 (mínimo 100 ms)")
     parser.add_argument("--retry-stale", action="store_true",
                         help="Solo para P1 con estado 2 confirmado como dato repetido")
     args = parser.parse_args()

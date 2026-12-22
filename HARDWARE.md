@@ -83,7 +83,7 @@ Estos datos corresponden a este banco. No hay P0, válvula de venteo común ni
 protección independiente instalada.
 
 El controlador experimental muestrea cada 10 ms nominales y espera al menos
-20 ms entre la orden de apertura de V1 y el encendido. El objetivo es
+100 ms entre la orden de apertura de V1 y el encendido. El objetivo es
 35 cmH₂O sobre la mediana móvil de tres lecturas posteriores a la orden
 de encendido. El máximo de llenado es 5 s y el fallo instantáneo se mantiene
 en 45 cmH₂O en P1. Al alcanzar el objetivo se ordena apagar la bomba, cerrar V1

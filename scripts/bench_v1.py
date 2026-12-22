@@ -12,24 +12,29 @@ from typing import Iterator
 TARGET_CMH2O = 35.0
 PEAK_CMH2O = 60.0
 RECORD_MS = 20_000
-STEP_MS = 20
+STEP_MS = 10
+OPENING_MS = 20
+CONTROL_DELAY_MS = 100
 
 
 class SimulatedFill:
     """Decidir el corte de un llenado virtual con muestras de P1 en cmH₂O."""
 
     def __init__(self) -> None:
-        self.window: deque[float] = deque(maxlen=5)
+        self.window: deque[float] = deque(maxlen=3)
 
     def update(self, elapsed_ms: float, pressure: float) -> str:
+        """Tiempo relativo al encendido virtual de la bomba."""
         if elapsed_ms >= 5000:
             return "tiempo"
         if not isfinite(pressure):
             return "error"
         if pressure >= PEAK_CMH2O:
             return "sobrepresión"
+        if elapsed_ms < CONTROL_DELAY_MS:
+            return "llenado"
         self.window.append(pressure)
-        if len(self.window) == 5 and median(self.window) >= TARGET_CMH2O:
+        if len(self.window) == 3 and median(self.window) >= TARGET_CMH2O:
             return "objetivo"
         return "llenado"
 
@@ -39,15 +44,19 @@ def simulate() -> Iterator[tuple[str, int, str, float, bool, bool]]:
     elapsed_ms = 0
     pressure = 0.0
     yield "SIMULACION", elapsed_ms, "abrir_v1", pressure, False, True
+    elapsed_ms += OPENING_MS
     yield "SIMULACION", elapsed_ms, "encender_bomba", pressure, True, True
     controller = SimulatedFill()
     while True:
-        elapsed_ms += STEP_MS
-        pressure += 0.25
+        pump_ms = elapsed_ms - OPENING_MS
+        pressure = pump_ms * 0.0125
+        if pump_ms == CONTROL_DELAY_MS:
+            yield "SIMULACION", elapsed_ms, "activar_control", pressure, True, True
         yield "SIMULACION", elapsed_ms, "llenado", pressure, True, True
-        decision = controller.update(elapsed_ms, pressure)
+        decision = controller.update(pump_ms, pressure)
         if decision != "llenado":
             break
+        elapsed_ms += STEP_MS
     yield "SIMULACION", elapsed_ms, "apagar_bomba", pressure, False, True
     if decision != "objetivo":
         yield "SIMULACION", elapsed_ms, decision, pressure, False, True

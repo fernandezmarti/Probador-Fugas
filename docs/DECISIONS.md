@@ -44,9 +44,10 @@ desde el script experimental con confirmación presencial. La GUI conserva
 el simulador. La disponibilidad del script no acredita la validación del banco.
 
 Para el ciclo experimental, el objetivo de llenado usa una mediana móvil
-de tres muestras con período nominal de 10 ms. La ventana empieza vacía
-al encender la bomba. Los controles previos y el límite de sobrepresión
-usan P1 instantánea. La mediana de cinco se conserva para comparar registros.
-La espera mínima de apertura de V1 se amplió de 20 a 100 ms, independiente del
-muestreo. El temporizador de cinco segundos se arma antes de ordenar el
+de tres muestras con período nominal de 10 ms. Se esperan como mínimo 20 ms
+tras abrir V1. La ventana de control comienza vacía a los 100 ms de la orden
+de encendido. Se conservan todas las lecturas y la mediana de cinco para
+análisis. Los controles previos y el umbral de fallo de 60 cmH₂O usan P1
+instantánea. La espera afecta únicamente al objetivo de llenado.
+El temporizador de cinco segundos se arma antes de ordenar el
 encendido. Los tiempos de las órdenes GPIO no confirman el movimiento físico.

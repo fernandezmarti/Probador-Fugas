@@ -20,7 +20,9 @@ else:
 
 
 SAMPLE_INTERVAL_S = 0.010
-OPENING_MIN_S = 0.100
+OPENING_MIN_S = 0.020
+CONTROL_DELAY_S = 0.100
+PEAK_CMH2O = 60.0
 RETRY_INTERVAL_S = 0.020
 
 
@@ -97,7 +99,9 @@ def run_cycle(
             status, raw, pressure = decode_pressure(read())
             now = time.monotonic()
             median3 = None
-            if phase == "llenado" and pressure is not None and RAW_MIN <= raw <= RAW_MAX:
+            if (phase == "llenado" and pump_started is not None
+                    and now >= pump_started + CONTROL_DELAY_S
+                    and pressure is not None and RAW_MIN <= raw <= RAW_MAX):
                 control.append(pressure)
                 if len(control) == 3:
                     median3 = median(control)
@@ -108,7 +112,7 @@ def run_cycle(
             time.sleep(RETRY_INTERVAL_S)
         if pressure is None or not RAW_MIN <= raw <= RAW_MAX:
             raise RuntimeError("Lectura P1 inválida")
-        if pressure >= 45.0:
+        if pressure >= PEAK_CMH2O:
             raise RuntimeError("Sobrepresión en P1")
         return pressure
 
@@ -191,6 +195,8 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool) -> int:
     if not sys.stdin.isatty():
         raise RuntimeError("Se requiere una terminal presencial")
     print("BANCO REAL. Sin P0 ni venteo. Una falla puede comunicar V1–V4.")
+    print("Objetivo diferido 100 ms. Umbral de fallo 60 cmH₂O. "
+          "El umbral supera el rango de trabajo informado de 30–40 cmH₂O.")
     if input("Con alimentación de actuadores cortada, prepará con P + Enter: ").strip().upper() != "P":
         return 2
     with ExitStack() as stack:
@@ -245,7 +251,7 @@ def main() -> int:
     parser.add_argument("--experimental", action="store_true", required=True,
                         help="Ejecutar un ciclo físico supervisado en la Raspberry Pi")
     parser.add_argument("--opening-ms", type=float, default=0,
-                        help="Espera tras ordenar la apertura de V1 (mínimo 100 ms)")
+                        help="Espera tras ordenar la apertura de V1 (mínimo 20 ms)")
     parser.add_argument("--retry-stale", action="store_true",
                         help="Solo para P1 con estado 2 confirmado como dato repetido")
     args = parser.parse_args()

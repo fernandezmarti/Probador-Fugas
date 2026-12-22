@@ -131,13 +131,15 @@ contra sobrepresión.
 python3 scripts/bench_v1.py simulacion-v1.csv
 ```
 
-Usa solo la biblioteca estándar. El controlador virtual abre V1 y simula el
-llenado hasta que la mediana móvil de cinco muestras alcanza 35 cmH₂O.
+Usa solo la biblioteca estándar. El controlador virtual abre V1 y espera
+20 ms para encender la bomba. Desde el encendido mide cada 10 ms. A los
+100 ms de bombeo empieza a reunir tres muestras para la mediana móvil.
+El primer corte posible por objetivo (35 cmH₂O) ocurre a los 120 ms de bombeo.
 El límite instantáneo de 60 cmH₂O tiene prioridad incluso en la primera
-lectura. El tiempo máximo virtual es de 5 s. Estos criterios son exclusivos
-del simulador. Al alcanzar el objetivo, simula apagar la bomba y cerrar V1.
+lectura. El tiempo máximo virtual es de 5 s. Al alcanzar el objetivo,
+simula apagar la bomba y cerrar V1.
 El CSV nuevo incluye los eventos y
-1001 muestras ficticias desde el cierre hasta los 20 s inclusive, cada 20 ms
+2001 muestras ficticias desde el cierre hasta los 20 s inclusive, cada 10 ms
 de reloj virtual. No accede a GPIO ni SPI y no requiere P0 ni V5.
 
 ## Ensayos experimentales supervisados
@@ -176,7 +178,7 @@ Las confirmaciones aceptan mayúsculas y minúsculas. Pulsar Enter después de c
    alcanza 35 cmH₂O, se ordena apagar la bomba y
    cerrar V1. El registro posterior dura al menos 20 s. Ctrl+C solicita cancelar.
    Ante cancelación o fallo del ciclo (incluidos 5 s de llenado, P1 inválida o
-   P1 ≥ 45 cmH₂O), se intenta apagar la bomba y abrir V1–V4. Esto comunica
+   P1 ≥ 60 cmH₂O), se intenta apagar la bomba y abrir V1–V4. Esto comunica
    las ramas y puede transferir presión entre cargas.
 4. Al finalizar o interrumpir, cortar alimentación de actuadores y escribir
    `C` para confirmar el corte antes de liberar GPIO. Verificar presión residual por separado.
@@ -189,11 +191,11 @@ El controlador comprueba P1 durante el llenado y los 20 s tras la orden de
 cierre. El CSV distingue el tiempo total y el transcurrido desde esa orden.
 
 - El ciclo usa un período nominal de 10 ms, compensando el tiempo de lectura.
-  La bomba espera al menos 100 ms desde el fin de la orden de abrir V1.
+  La bomba espera al menos 20 ms desde el fin de la orden de abrir V1.
   Con `--opening-ms` se puede ampliar la espera. Durante ese intervalo se
   comprueba P1 sin alimentar la ventana de control. Una lectura de 35 cmH₂O
   o más antes del arranque impide encender la bomba.
-  Los 100 ms no representan una especificación mecánica de V1.
+  Los 20 ms no representan una especificación mecánica de V1.
 - `--retry-stale` permite dos reintentos espaciados 20 ms solo en las etapas
   inicial y de apertura del ciclo. Usarlo únicamente tras confirmar que el
   estado 2 de P1 significa dato repetido. Por defecto todo estado inválido
@@ -203,10 +205,13 @@ cierre. El CSV distingue el tiempo total y el transcurrido desde esa orden.
   Filtrar por fase para analizar únicamente las muestras.
 - `pressure_cmh2o` conserva la lectura instantánea. `median5_cmh2o` usa cinco
   muestras válidas consecutivas de cada fase y queda vacía hasta reunirlas.
-  `median3_cmh2o` registra el valor usado para controlar el llenado a partir
-  de la tercera muestra. `since_pump_on_s` mide segundos desde el retorno
-  de la orden de encendido, sin confirmar el arranque mecánico. El límite
-  instantáneo de 45 cmH₂O se verifica incluso antes de completar la ventana.
+  `since_pump_on_s` mide segundos desde el retorno de la orden de encendido,
+  sin confirmar el arranque mecánico. Durante los primeros 100 ms se registra
+  P1 sin incorporar esas muestras a la mediana de control. A partir de 100 ms
+  se reúnen tres muestras. El primer valor de `median3_cmh2o` aparece hacia
+  los 120 ms. El temporizador de 5 s incluye la espera inicial de bombeo.
+  El umbral instantáneo de 60 cmH₂O se verifica en cada lectura y supera el
+  rango de trabajo informado de la sonda. No garantiza un máximo físico.
 
 Acumula las muestras en memoria hasta terminar o capturar una excepción,
 por lo que una pérdida de energía puede impedir guardar los datos.

@@ -60,7 +60,15 @@ En el montaje actual, la carga se despresuriza al desconectarla manualmente. La 
 
 ## Banco supervisado con P1
 
-La bomba es de diafragma. P1 está en una derivación entre V1 y la carga.
+La bomba es de diafragma. P1 está en una derivación a la salida de V1,
+antes de la manguera larga. El operador informó que el globo de la sonda
+se infla con unos 15 ml. Es un dato aproximado, sin una presión asociada.
+
+```text
+Bomba ── V1 ──┬── manguera de 1,20 m ── globo de la sonda
+              P1
+```
+
 Las mangueras tienen 1,59 mm de diámetro interno. La carga ensayada usa
 1,20 m de manguera y los equipos usan aproximadamente 20 cm. El volumen
 interno de esos tramos es de 2,38 ml y 0,40 ml respectivamente, sin incluir
@@ -83,10 +91,11 @@ Estos datos corresponden a este banco. No hay P0, válvula de venteo común ni
 protección independiente instalada.
 
 El controlador experimental muestrea cada 10 ms nominales y espera al menos
-100 ms entre la orden de apertura de V1 y el encendido. El objetivo es
-35 cmH₂O sobre la mediana móvil de tres lecturas posteriores a la orden
-de encendido. El máximo de llenado es 5 s y el fallo instantáneo se mantiene
-en 45 cmH₂O en P1. Al alcanzar el objetivo se ordena apagar la bomba, cerrar V1
+20 ms entre la orden de apertura de V1 y el encendido. Transcurridos 100 ms
+desde la orden de encendido, empieza a reunir tres muestras para evaluar
+el objetivo de 35 cmH₂O sobre la mediana móvil. El máximo de llenado es 5 s.
+El umbral de fallo de 60 cmH₂O en P1 se aplica desde la primera lectura.
+Al alcanzar el objetivo se ordena apagar la bomba, cerrar V1
 y registrar 20 s desde la orden de cierre. Ante fallo o cancelación se solicita
 apagar la bomba y abrir V1–V4. Esta respuesta requiere validación física.
 Abrir las ramas puede comunicar cargas sin descargar a la atmósfera. Al cortar
@@ -106,7 +115,7 @@ consigna ni los 60 cmH₂O como límite físico.
 
 Para las sondas informó una presión de trabajo de 30–40 cmH₂O y deformación
 a 180–200 cmH₂O. Queda por confirmar por modelo la presión transitoria admisible
-y su duración, en particular porque el umbral de fallo de 45 cmH₂O supera
+y su duración, en particular porque el umbral de fallo de 60 cmH₂O supera
 el extremo superior del rango de trabajo.
 
 ## Propuesta de supervisión y venteo del colector

@@ -89,3 +89,9 @@ El ensayo de fugas comienza al iniciar la prueba. Durante su ejecución, mostrar
 - Verificar que Equipos conserva su flujo normal.
 - Revisar capturas a 1024 × 600, sin clipping y con botones accesibles. Si no se dispone de entorno gráfico, documentar la validación pendiente.
 - No modificar HAL real, parámetros neumáticos ni criterios de aceptación físicos en esta tarea.
+
+## Espera del ensayo automático
+
+Durante la espera tras completar la inspección visual, una escena polar de 8 s
+se repite a 20 FPS con el progreso y la cancelación visibles. El temporizador
+se detiene al ocultar la escena. Los ensayos sin inspección mantienen su vista.

@@ -12,6 +12,7 @@ from ..application import Controller
 from ..config import COMPARISON_PROBES, MODELS_BY_PRODUCT, PROFILES, Product, PROTOCOL_NAME, UNIT
 from ..domain import Outcome, Scenario
 from ..inspection import CheckList, load_check_list
+from .polar import PolarScene
 from ..simulator import Sample
 from .widgets import InspectionSlide, ProductCard, button, label, row
 
@@ -185,6 +186,8 @@ class Window(QMainWindow):
         self.run_summary = label("", "stage")
         self.run_summary.setAlignment(Qt.AlignCenter)
         layout.addWidget(self.run_summary, 1)
+        self.polar = PolarScene()
+        layout.addWidget(self.polar, 8)
         self.cancel_automatic = button("Cancelar ensayo", self.controller.cancel, "danger")
         layout.addWidget(self.cancel_automatic)
 
@@ -351,6 +354,7 @@ class Window(QMainWindow):
         self.inspection_slide.setVisible(check is not None)
         self.cancel_automatic.setVisible(check is None)
         self.run_summary.setVisible(check is None)
+        self.polar.setVisible(bool(session.checklist and check is None and session.automatic is None))
         if check is not None and check.id != self._displayed_check:
             self._displayed_check = check.id
             self.inspection_slide.show_check(session.product, check, len(session.records) + 1,

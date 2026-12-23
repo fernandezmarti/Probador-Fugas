@@ -142,6 +142,7 @@ def test_probe_tip_control_by_model(qtbot, window, model, bolitas):
 def test_automatic_only(qtbot, window, scenario, expected):
     start(qtbot, window, "Equipos", scenario)
     assert not window.inspection_slide.isVisible()
+    assert not window.polar.timer.isActive()
     advance(window, TOTAL_MS)
     assert window.stack.currentWidget() is window.result
     assert window.controller.session.outcome is expected
@@ -179,9 +180,12 @@ def test_inspection_order_and_anomaly(qtbot, window, automatic_first, anomaly, s
         qtbot.mouseClick(slide.confirm, Qt.LeftButton)
     if not automatic_first:
         assert window.run_summary.text() == "Inspección visual completada"
+        assert window.polar.isVisible() and window.polar.timer.isActive()
+        assert window.cancel_automatic.isVisible() and window.progress.isVisible()
         assert window.controller._timer.isActive()
         assert session.outcome is None
         advance(window, TOTAL_MS)
+    assert not window.polar.timer.isActive()
     assert window.stack.currentWidget() is window.result
     assert session.outcome is expected
     assert session.anomalies == int(anomaly)
@@ -202,6 +206,19 @@ def test_interrupted_inspection_keeps_records(qtbot, window, product, after_auto
     assert session.automatic is (Outcome.PASSED if after_automatic else session.outcome)
     assert len(session.records) == 1
     assert "Interrumpida" in window.result_summary.text()
+
+
+def test_cancel_during_polar_scene(qtbot, window):
+    start(qtbot, window, PRODUCTS[0], Scenario.PASS)
+    slide = window.inspection_slide
+    for _ in window.controller.session.checklist.checks:
+        qtbot.waitUntil(slide.confirm.isEnabled)
+        qtbot.mouseClick(slide.confirm, Qt.LeftButton)
+    assert window.polar.timer.isActive()
+    assert not window.polar.grab().isNull()
+    qtbot.mouseClick(window.cancel_automatic, Qt.LeftButton)
+    assert not window.polar.timer.isActive()
+    assert window.stack.currentWidget() is window.result
 
 
 def test_invalid_configuration_blocks_only_its_product(qtbot, monkeypatch):

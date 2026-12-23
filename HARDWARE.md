@@ -95,11 +95,12 @@ Quedan por medir la corriente de arranque y el mínimo ciclo útil de arranque
 con carga. El bench solicita PWM a 100 Hz en BCM 27 para porcentajes menores
 que 100. La frecuencia y el caudal efectivos quedan por verificar en la Pi.
 
-El modo `--probe` usa 45 % de PWM para BA-006-SEMI (Fr6) y 85 % para
-BA-A-SEMI (Fr8). La referencia de los primeros 100 ms incluye el arranque
+El modo `--probe` usa 45 % de PWM para BA-006-SEMI (Fr6), 85 % para
+BA-A-SEMI (Fr8) y 75 % para BA-012-SEMI (Fr12). La referencia de los primeros 100 ms incluye el arranque
 de la bomba y la respuesta de la carga. No mide por separado la componente
 resistiva. La orden de cierre tras tres muestras por encima de la referencia
-más 40 cmH₂O requiere contraste con el inflado observado.
+más el incremento del perfil requiere contraste con el inflado observado.
+Fr6 y Fr8 suman 40 cmH₂O y Fr12 suma 35 cmH₂O.
 
 El controlador de objetivo fijo muestrea cada 10 ms nominales y espera al menos
 20 ms entre la orden de apertura de V1 y el encendido. Para sondas se cuentan
@@ -170,7 +171,7 @@ del proceso no cubre un bloqueo del sistema operativo ni una pérdida de energí
 El registrador independiente `scripts/record_pressure.py` usa la configuración
 de prueba de un sensor y guarda las lecturas en CSV para analizar el banco.
 
-En Raspberry Pi OS el menú de Sondas selecciona el banco para BA-A-SEMI y
-BA-006-SEMI. El ensayo usa el mismo cableado, controlador y
+En Raspberry Pi OS el menú de Sondas selecciona el banco para BA-A-SEMI,
+BA-006-SEMI y BA-012-SEMI. El ensayo usa el mismo cableado, controlador y
 perfiles de `--probe`. El proceso de medición reserva SPI y GPIO únicamente
 al iniciar el ensayo. Queda pendiente comprobar la integración sobre la Pi.

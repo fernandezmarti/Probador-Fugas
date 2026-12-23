@@ -2,8 +2,8 @@
 
 ## Variante experimental de banco
 
-La navegación por familia y modelo es común a ambos modos. Al elegir BA-A-SEMI
-o BA-006-SEMI en Raspberry Pi, la cabecera indica **BANCO REAL** desde
+La navegación por familia y modelo es común a ambos modos. Al elegir BA-A-SEMI,
+BA-006-SEMI o BA-012-SEMI en Raspberry Pi, la cabecera indica **BANCO REAL** desde
 Preparación hasta Resultado. Preparación sustituye el escenario simulado por
 controles táctiles para el tiempo de comparación. El botón **Iniciar ensayo físico**
 activa el ciclo. La barra de estado muestra la etapa y P1 en vivo. La inspección

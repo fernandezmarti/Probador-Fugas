@@ -14,7 +14,7 @@ from scripts.pressure_profiles import RelativeTarget
 
 
 def test_relative_target_uses_fixed_initial_mean_and_strict_threshold() -> None:
-    target = RelativeTarget()
+    target = RelativeTarget(40)
     for i in range(10):
         assert not target.update(i / 100, 100 if i == 9 else 0)
     for i, pressure in enumerate([51, 52, 50, 51, 49, 51, 52], 10):
@@ -22,7 +22,7 @@ def test_relative_target_uses_fixed_initial_mean_and_strict_threshold() -> None:
     assert target.baseline == 10 and target.threshold == 50
     assert target.update(.17, 53)
     with pytest.raises(RuntimeError, match="referencia"):
-        RelativeTarget().update(.100, 42)
+        RelativeTarget(40).update(.100, 42)
 
 
 def test_threshold_and_isolation_order() -> None:
@@ -99,7 +99,7 @@ def test_requires_experimental_flag(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("cancel", [False, True])
-@pytest.mark.parametrize("step", ["auto", "pwm", "paused", "open", "controlled", "fr6", "fr8", "gui"])
+@pytest.mark.parametrize("step", ["auto", "pwm", "paused", "open", "controlled", "fr6", "fr8", "fr12", "gui"])
 def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: bool, step: str, capsys) -> None:
     gui = step == "gui"
     if gui:
@@ -107,10 +107,10 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
     state = {}
     clock = 0.0
     settings = ["32,5", "55", "2"] if step == "controlled" else []
-    probe = step in ("fr6", "fr8")
+    probe = step in ("fr6", "fr8", "fr12")
     bench = probe or step in ("auto", "pwm", "paused")
     pwm = probe or step in ("pwm", "paused", "open")
-    percent = {"fr6": 45, "fr8": 85}.get(step, 62.5 if pwm else 100)
+    percent = {"fr6": 45, "fr8": 85, "fr12": 75}.get(step, 62.5 if pwm else 100)
     samples = 0
     if probe:
         settings = ["" if step == "fr6" else "20,5"]
@@ -229,7 +229,8 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
         assert [r["consecutive_samples"] for r in fill[-3:]] == ["1", "2", "3"]
         assert fill[-1]["probe"] == step and fill[-1]["peak_cmh2o"] == ""
         assert fill[-1]["baseline_samples"] == "10"
-        assert float(fill[-1]["target_cmh2o"]) == pytest.approx(float(fill[0]["pressure_cmh2o"]) + 40)
+        increment = 35 if step == "fr12" else 40
+        assert float(fill[-1]["target_cmh2o"]) == pytest.approx(float(fill[0]["pressure_cmh2o"]) + increment)
         commands = [r for r in rows if r["command"]]
         assert commands[-2]["stop_reason"] == "objetivo_relativo"
         assert commands[-1]["command"] == "cerrar_v1"

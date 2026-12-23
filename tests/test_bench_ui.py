@@ -48,7 +48,9 @@ def physical(qtbot, tmp_path):
     app.setStyleSheet(previous)
 
 
-@pytest.mark.parametrize("model,probe", [("BA-A-SEMI", "fr8"), ("BA-006-SEMI", "fr6")])
+@pytest.mark.parametrize("model,probe", [
+    ("BA-A-SEMI", "fr8"), ("BA-006-SEMI", "fr6"), ("BA-012-SEMI", "fr12"),
+])
 def test_measurement(qtbot, physical, model, probe):
     window, bench = physical
     bench.script.write_text(
@@ -108,6 +110,11 @@ def test_measurement(qtbot, physical, model, probe):
     assert rows[0]["pressure_cmh2o"] == "37.25"
     window._go_home()
     assert not window.mode_badge.isVisible()
+
+
+def test_fr12_without_bench_is_simulated(qtbot, physical):
+    window, _ = physical
+    window.controller.bench = None
     choose(qtbot, window.home, "Sondas")
     choose(qtbot, window.model_menus["probes"], "BA-012-SEMI")
     assert window.mode_badge.text() == "SIMULACIÓN"

@@ -24,17 +24,27 @@ PROFILES: dict[str, Optional[FillProfile]] = {
     "equipos": None,
 }
 
-PROBE_PWM = {"fr6": 45, "fr8": 85}
+@dataclass(frozen=True)
+class ProbeProfile:
+    pwm_percent: int
+    increment_cmh2o: float
+
+
+PROBE_PROFILES = {
+    "fr6": ProbeProfile(45, 40),
+    "fr8": ProbeProfile(85, 40),
+    "fr12": ProbeProfile(75, 35),
+}
 
 
 class RelativeTarget:
     """Estimar P1 al arrancar y contar cruces consecutivos tras la ventana."""
 
     window_s = 0.100
-    increment = 40.0
     required_samples = 3
 
-    def __init__(self) -> None:
+    def __init__(self, increment_cmh2o: float) -> None:
+        self.increment = increment_cmh2o
         self.samples: list[float] = []
         self.baseline: Optional[float] = None
         self.threshold: Optional[float] = None

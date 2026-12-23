@@ -35,7 +35,7 @@ def parse_size(value: str) -> tuple[int, int]:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Probador de fugas")
     hardware = parser.add_mutually_exclusive_group()
-    hardware.add_argument("--bench", action="store_true", help="Habilitar banco físico Fr6/Fr8 en Raspberry Pi")
+    hardware.add_argument("--bench", action="store_true", help="Habilitar banco físico Fr6/Fr8/Fr12 en Raspberry Pi")
     hardware.add_argument("--simulate", action="store_true", help="Simular todos los modelos")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--window", action="store_true", help="Abrir en ventana (predeterminado).")

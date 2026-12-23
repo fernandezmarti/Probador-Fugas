@@ -120,3 +120,10 @@ ensayo físico completo. `leak_observed` toma 1 para sí, 0 para no y queda
 vacío sin observación. La etiqueta es independiente de las respuestas de
 inspección visual y de la caída calculada. Se conserva el conjunto de muestras
 original y se excluyen simulaciones, errores y cancelaciones del etiquetado.
+
+## Perfil experimental Fr12
+
+Se incorpora BA-012-SEMI al banco con PWM del 75 % e incremento de inflado
+de 35 cmH₂O según los parámetros indicados por el operador. Cada perfil
+agrupa el PWM y el incremento. Se conservan la media inicial de 100 ms y
+las tres muestras consecutivas. La validación física de Fr12 queda pendiente.

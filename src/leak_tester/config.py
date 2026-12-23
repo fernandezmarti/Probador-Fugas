@@ -27,7 +27,7 @@ PROFILES = (
     Product("equipment", "Equipos", "equipment.png"),
 )
 PROBE_MODELS = ("BA-A-SEMI", "BA-006-SEMI", "BA-012-SEMI")
-COMPARISON_PROBES = {"BA-A-SEMI": "fr8", "BA-006-SEMI": "fr6"}
+COMPARISON_PROBES = {"BA-A-SEMI": "fr8", "BA-006-SEMI": "fr6", "BA-012-SEMI": "fr12"}
 EQUIPMENT_MODELS = ("Gr/GrH", "GrE", "GrT/GrE Plus")
 MODELS_BY_PRODUCT = {"probes": PROBE_MODELS, "equipment": EQUIPMENT_MODELS}
 PRODUCTS = tuple(product.name for product in PROFILES)

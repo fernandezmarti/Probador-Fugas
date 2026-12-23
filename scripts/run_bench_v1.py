@@ -15,12 +15,12 @@ import time
 from typing import Callable, Optional, Protocol, Sequence, TextIO
 
 if __package__:
-    from .pressure_profiles import PROBE_PWM, RelativeTarget
+    from .pressure_profiles import PROBE_PROFILES, RelativeTarget
     from .record_pressure import MBAR_MAX, PA_PER_CMH2O
     from .pressure_profiles import PLANT_PROBE, PROFILES, ConsecutiveTarget, FillProfile, get_profile
     from .record_pressure import RAW_MAX, RAW_MIN, decode_pressure, reserve_spi
 else:
-    from pressure_profiles import PROBE_PWM, RelativeTarget
+    from pressure_profiles import PROBE_PROFILES, RelativeTarget
     from record_pressure import MBAR_MAX, PA_PER_CMH2O
     from pressure_profiles import PLANT_PROBE, PROFILES, ConsecutiveTarget, FillProfile, get_profile
     from record_pressure import RAW_MAX, RAW_MIN, decode_pressure, reserve_spi
@@ -158,11 +158,12 @@ def run_cycle(
     relative = None
     if probe is not None:
         validate_comparison(comparison_s)
-        if probe not in PROBE_PWM or identification or custom or pauses or product != "sondas":
+        if probe not in PROBE_PROFILES or identification or custom or pauses or product != "sondas":
             raise ValueError("Modo de sonda incompatible")
-        if not isinstance(pump, PwmPump) or pump.percent != PROBE_PWM[probe]:
+        probe_profile = PROBE_PROFILES[probe]
+        if not isinstance(pump, PwmPump) or pump.percent != probe_profile.pwm_percent:
             raise ValueError("PWM incompatible con la sonda")
-        relative = RelativeTarget()
+        relative = RelativeTarget(probe_profile.increment_cmh2o)
     target = ConsecutiveTarget(profile)
     writer = csv.writer(file)
     if not isfinite(opening_ms) or opening_ms < 0:
@@ -441,7 +442,7 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
                      probe: Optional[str] = None, gui_seconds: Optional[float] = None,
                      report: Optional[Callable[[str, float, float, float], None]] = None) -> int:
     profile = cycle_profile(product, identification, custom)
-    if probe is not None and (probe not in PROBE_PWM or identification or custom or use_pauses):
+    if probe is not None and (probe not in PROBE_PROFILES or identification or custom or use_pauses):
         raise ValueError("Modo de sonda incompatible")
     import spidev
     from gpiozero import DigitalOutputDevice
@@ -457,8 +458,10 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
     step_limit = STEP_LIMIT_CMH2O
     comparison_s = DEFAULT_COMPARISON_S
     if probe:
-        percent = PROBE_PWM[probe]
-        print(f"{probe.upper()} al {percent:g} % PWM. Media inicial de 100 ms + 40 cmH₂O, "
+        probe_profile = PROBE_PROFILES[probe]
+        percent = probe_profile.pwm_percent
+        print(f"{probe.upper()} al {percent:g} % PWM. Media inicial de 100 ms + "
+              f"{probe_profile.increment_cmh2o:g} cmH₂O, "
               "3 muestras superiores. Sin corte fijo por sobrepresión. Inicio automático.")
         comparison_s = prompt_comparison() if gui_seconds is None else gui_seconds
     elif identification:
@@ -573,7 +576,7 @@ def main() -> int:
                         help="Perfil de llenado (solo sondas habilitado)")
     strategy = parser.add_mutually_exclusive_group()
     strategy.add_argument("--pauses", action="store_true", help="Alternar pulsos y mediciones con V1 cerrada")
-    strategy.add_argument("--probe", type=str.lower, choices=PROBE_PWM,
+    strategy.add_argument("--probe", type=str.lower, choices=PROBE_PROFILES,
                           help="Usar PWM por sonda y corte relativo, sin pedir PWM")
     args = parser.parse_args()
     if not isfinite(args.opening_ms) or args.opening_ms < 0:

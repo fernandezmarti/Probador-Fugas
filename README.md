@@ -1,7 +1,7 @@
 # Probador de fugas
 
 Interfaz táctil en español para Sondas, Sensores y Equipos. En Raspberry Pi,
-BA-A-SEMI y BA-006-SEMI usan **BANCO REAL**. El resto de los modelos usan
+BA-A-SEMI, BA-006-SEMI y BA-012-SEMI usan **BANCO REAL**. El resto de los modelos usan
 **SIMULACIÓN**. En escritorio todos los modelos se simulan por defecto.
 
 ## Escritorio
@@ -109,9 +109,9 @@ PYTHONPATH=src python3 -m leak_tester --fullscreen
 
 La aplicación reconoce la Raspberry Pi por `/proc/device-tree/model`.
 `--simulate` fuerza simulación en toda la interfaz. Se conserva `--bench`
-para habilitar explícitamente los mismos dos modelos en Linux.
+para habilitar explícitamente los mismos tres modelos en Linux.
 Abrir la interfaz no inicia el motor. En Sondas, elegir BA-A-SEMI
-(Fr8, 85 % PWM) o BA-006-SEMI (Fr6, 45 % PWM). En
+(Fr8, 85 % PWM), BA-006-SEMI (Fr6, 45 % PWM) o BA-012-SEMI (Fr12, 75 % PWM). En
 Preparación, verificar la cabecera **BANCO REAL** y
 ajustar el inicio de la segunda media desde el cierre de V1.
 Los botones permiten variar el valor en 1 s o 0,05 s. El valor inicial
@@ -277,12 +277,19 @@ tras ingresar el tiempo de comparación y comprobar P1. El PWM depende de la son
 ```sh
 python3 scripts/run_bench_v1.py --experimental --probe fr6 fr6.csv
 python3 scripts/run_bench_v1.py --experimental --probe fr8 fr8.csv
+python3 scripts/run_bench_v1.py --experimental --probe fr12 fr12.csv
 ```
 
-Fr6 usa 45 % de PWM y Fr8 usa 85 %. El modo `RELATIVO_P1` calcula una sola
+| Sonda | PWM | Incremento para cerrar V1 |
+|---|---:|---:|
+| Fr6 | 45 % | 40 cmH₂O |
+| Fr8 | 85 % | 40 cmH₂O |
+| Fr12 | 75 % | 35 cmH₂O |
+
+El modo `RELATIVO_P1` calcula una sola
 media con las lecturas desde el encendido hasta antes de 100 ms. Desde
 los 100 ms exige tres muestras consecutivas estrictamente superiores a
-esa media más 40 cmH₂O. Una lectura igual o inferior reinicia la cuenta.
+esa media más el incremento del perfil. Una lectura igual o inferior reinicia la cuenta.
 Se apaga la bomba, se cierra V1 y se registra P1 durante al menos 20 s.
 
 El tiempo ingresado indica el inicio de la segunda media, en segundos desde

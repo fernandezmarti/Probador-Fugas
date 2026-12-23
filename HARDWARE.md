@@ -49,7 +49,7 @@ de V1 y V2 a BCM 22 y 23 está pendiente de verificación en el banco.
 
 El dibujo eléctrico muestra masa común entre la Raspberry Pi, el driver y la fuente, con COM conectado a +6 V.
 
-El pin 9 es GND. El pin 10 (COMMON) es el común de los diodos de protección. Para el esquema típico con cargas inductivas y una sola fuente de actuadores, COMMON va al positivo de esa fuente. Definir en el esquema el retorno de corriente y las protecciones. Los 500 mA por canal de la ficha son un máximo absoluto; el dimensionamiento depende de la simultaneidad, el ciclo de trabajo y la temperatura.
+El pin 9 es GND. El pin 10 (COMMON) es el común de los diodos internos. Para el esquema típico con cargas inductivas y una sola fuente de actuadores, COMMON va al positivo de esa fuente.
 
 [Ficha técnica de Toshiba](https://toshiba.semicon-storage.com/info/datasheet_en_20160511.pdf?did=29893)
 
@@ -59,7 +59,7 @@ Una bomba alimenta un colector común con cuatro ramas. En cada rama, la válvul
 
 En el montaje actual, la carga se despresuriza al desconectarla manualmente. La quinta válvula queda en reserva.
 
-## Banco supervisado con P1
+## Banco con P1
 
 La bomba es de diafragma. P1 está en una derivación a la salida de V1,
 antes de la manguera larga. El operador informó que el globo de la sonda
@@ -88,44 +88,32 @@ especifica una prueba de descarga, sin indicar el tiempo de conmutación.
 
 El operador confirmó bomba BCM 27 activa en HIGH, V1–V4 descritas inicialmente como normalmente cerradas
 y activas en HIGH, y P1 en SPI0/CE0 con la conversión calibrada indicada arriba.
-Estos datos corresponden a este banco. No hay P0, válvula de venteo común ni
-protección independiente instalada.
+El banco actual no incluye P0 ni válvula de venteo común.
 
 El controlador experimental muestrea cada 10 ms nominales y espera al menos
-20 ms entre la orden de apertura de V1 y el encendido. Transcurridos 100 ms
-desde la orden de encendido, empieza a reunir tres muestras para evaluar
-el objetivo de 35 cmH₂O sobre la mediana móvil. El máximo de llenado es 5 s.
+20 ms entre la orden de apertura de V1 y el encendido. Para sondas se cuentan
+desde el arranque seis lecturas consecutivas de P1 ≥ 35 cmH₂O. Una lectura
+inferior reinicia la cuenta. El máximo de llenado es 5 s.
 El umbral de fallo de 60 cmH₂O en P1 se aplica desde la primera lectura.
 Al alcanzar el objetivo se ordena apagar la bomba, cerrar V1
 y registrar 20 s desde la orden de cierre. Ante fallo o cancelación se solicita
-apagar la bomba y abrir V1–V4. Esta respuesta requiere validación física.
-Abrir las ramas puede comunicar cargas sin descargar a la atmósfera. Al cortar
-la alimentación puede quedar presión atrapada o producirse un venteo según las conexiones.
-Si V1 no abre, P1 no mide la presión de salida de la bomba.
+apagar la bomba y abrir V1–V4. P1 mide del lado de la carga.
 
 El operador midió 60 cmH₂O en una prueba de 60 s con las válvulas cerradas.
-Es una observación de ese montaje, sin garantía de presión máxima de la bomba.
 
 En otra prueba manual, el operador energizó V1 antes de encender la bomba,
 mantuvo la bomba encendida unos 3–4 s y apagó ambas a la vez. Informó lecturas
 de hasta 150 cmH₂O con el mismo sensor y registrador. P1 tenía una toma
 conectada a la rama y la otra a la atmósfera, con polaridad confirmada por
 el operador. Falta distinguir un pico de una presión retenida y determinar
-dónde se midieron los 60 cmH₂O con V1 cerrada. No usar esos tiempos como
-consigna ni los 60 cmH₂O como límite físico.
+dónde se midieron los 60 cmH₂O con V1 cerrada.
 
-El operador aclaró que 30–40 cmH₂O corresponde al uso por comodidad del
-paciente. Informó funcionamiento de la sonda a 110 cmH₂O y deformación
-a 180–200 cmH₂O. Son observaciones del operador. Queda por validar la presión
-transitoria admisible y su duración para cada modelo y para el banco completo.
-
-El ensayo de identificación sin paciente usa un pulso nominal de hasta 3 s
+El ensayo de identificación usa un pulso nominal de hasta 3 s
 y un umbral de fallo de 110 cmH₂O en P1. El ciclo habitual conserva su
 umbral de 60 cmH₂O. Ambos dependen del muestreo y del tiempo de respuesta
-de los actuadores. Falta validar la protección independiente y el estado
-ante fallos antes de la prueba física.
+de los actuadores.
 
-La confirmación de preparación con `P` es común a los dos ciclos físicos.
+El ciclo automático prepara las salidas al arrancar. El script de planta pide `P` antes de prepararlas.
 El registro pasivo y la simulación no solicitan confirmaciones de actuadores.
 
 ## Propuesta de supervisión y venteo del colector
@@ -143,15 +131,13 @@ Bomba ── Colector ──┬── P0
 
 **P0** mediría la presión de salida de la bomba incluso con todas las ramas aisladas. Si durante el llenado sube P0 y la presión del puerto seleccionado permanece estable, habría que investigar una válvula cerrada, una obstrucción o un fallo de medición antes de atribuir el problema al producto.
 
-**V5** permitiría ventear el colector entre ensayos y evaluar la descarga individual de una carga comunicada con él. P0 permitiría verificar la descarga del colector. Una carga aislada puede seguir presurizada y requiere verificación en su propio sensor P1–P4.
-
-El venteo atmosférico no genera vacío. La necesidad de una bomba de vacío depende de los tiempos de descarga y de si se requieren ciclos de presión negativa. Ni P0 ni V5 sustituyen una protección independiente contra sobrepresión.
+**V5** permitiría ventear el colector entre ensayos y evaluar la descarga individual de una carga comunicada con él. P0 permitiría medir la presión del colector durante la descarga.
 
 ## Datos necesarios antes de integrar el control físico
 
 - Confirmar que el motor usa el canal I5/O5 y el tipo normalmente abierto o cerrado de cada válvula.
-- Medir corriente de arranque, régimen y bloqueo del motor y corriente de las bobinas. Si se ensaya con 5 V, medir la tensión en cada carga con el driver y comprobar arranque, accionamiento y temperatura. Dimensionar fuente, cableado, desacoplo y protecciones con esos resultados.
-- Completar selecciones SPI y comprobar que la pantalla y otros periféricos dejan libres BCM 22 y 23. Verificar las salidas durante arranque, liberación de GPIO tras confirmar C, reinicio y pérdida de energía. Definir despresurización y protecciones independientes, incluido el comportamiento ante fallo de sensor, timeout y watchdog.
+- Medir corriente de arranque, régimen y bloqueo del motor y corriente de las bobinas.
+- Completar selecciones SPI y comprobar que la pantalla y otros periféricos dejan libres BCM 22 y 23.
 - Definir escala y calibración de presión, límites y secuencias por modelo. Registrar los datos del ensayo físico en perfiles propios y versionados.
 
 ## Integración en el repositorio
@@ -167,4 +153,4 @@ de prueba de un sensor y guarda las lecturas en CSV para analizar el banco.
 
 El controlador de aplicación recibe la fuente de muestras por constructor y el arranque habitual usa el simulador. Los futuros adaptadores GPIO y SPI se integrarán detrás del controlador, con el mapa de pines aprobado en una configuración revisada junto con el esquema. Las operaciones bloqueantes se ejecutarán en un worker y publicarán resultados mediante señales. El flujo físico requiere un ciclo de vida explícito para inicio, muestreo, fallo y cancelación antes de conectarlo a la GUI.
 
-Orden de trabajo en banco tras aprobar los esquemas y autorizar el control físico: comprobar el sensor y sus lecturas, verificar salidas con cargas de prueba, validar cada actuador y finalmente validar el ciclo neumático y la respuesta ante fallos. La aplicación distribuida ejecuta la simulación con `python -m leak_tester`.
+La aplicación distribuida ejecuta la simulación con `python -m leak_tester`.

@@ -117,3 +117,20 @@ def test_step_controller(monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
         assert elapsed == pytest.approx(3)
         assert off["stop_reason"] == "tiempo"
         assert float(rows[-1]["since_close_s"]) >= 20
+
+
+@pytest.mark.parametrize("values", [
+    ("36", "60", "3"), ("35", "61", "1"), ("30", "30", "2"),
+    ("nan", "50", "2"), ("30", "50", "0"), ("30", "50", "2.5"),
+])
+def test_invalid_control_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, values: tuple) -> None:
+    answers = iter(values)
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    with pytest.raises(SystemExit):
+        plant.main(["--experimental", "--controlled", str(tmp_path / "test.csv")])
+    assert not list(tmp_path.iterdir())
+
+
+def test_prompt_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("builtins.input", lambda _: "")
+    assert plant.prompt_profile() == plant.PROBE

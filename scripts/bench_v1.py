@@ -1,27 +1,27 @@
 """Simulación de banco con una bomba, V1 y P1. Sin acceso a GPIO ni SPI."""
 
 import argparse
-from collections import deque
 import csv
 from math import isfinite
 from pathlib import Path
-from statistics import median
 from typing import Iterator
 
 
-TARGET_CMH2O = 35.0
-PEAK_CMH2O = 60.0
+if __package__:
+    from .pressure_profiles import PROBE, ConsecutiveTarget
+else:
+    from pressure_profiles import PROBE, ConsecutiveTarget
+
 RECORD_MS = 20_000
 STEP_MS = 10
 OPENING_MS = 20
-CONTROL_DELAY_MS = 100
 
 
 class SimulatedFill:
     """Decidir el corte de un llenado virtual con muestras de P1 en cmH₂O."""
 
     def __init__(self) -> None:
-        self.window: deque[float] = deque(maxlen=3)
+        self.target = ConsecutiveTarget(PROBE)
 
     def update(self, elapsed_ms: float, pressure: float) -> str:
         """Tiempo relativo al encendido virtual de la bomba."""
@@ -29,12 +29,9 @@ class SimulatedFill:
             return "tiempo"
         if not isfinite(pressure):
             return "error"
-        if pressure >= PEAK_CMH2O:
+        if pressure >= PROBE.peak_cmh2o:
             return "sobrepresión"
-        if elapsed_ms < CONTROL_DELAY_MS:
-            return "llenado"
-        self.window.append(pressure)
-        if len(self.window) == 3 and median(self.window) >= TARGET_CMH2O:
+        if self.target.update(pressure):
             return "objetivo"
         return "llenado"
 
@@ -50,7 +47,7 @@ def simulate() -> Iterator[tuple[str, int, str, float, bool, bool]]:
     while True:
         pump_ms = elapsed_ms - OPENING_MS
         pressure = pump_ms * 0.0125
-        if pump_ms == CONTROL_DELAY_MS:
+        if pump_ms == 0:
             yield "SIMULACION", elapsed_ms, "activar_control", pressure, True, True
         yield "SIMULACION", elapsed_ms, "llenado", pressure, True, True
         decision = controller.update(pump_ms, pressure)

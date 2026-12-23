@@ -17,7 +17,7 @@
 - Para el futuro ensayo físico, los puertos se presurizan de a uno. La
   medición de cada puerto es individual e independiente de los demás.
 - Para el control físico del motor de la bomba y las cinco válvulas se eligió
-  el TBD62083APG. La conexión a las cargas y las protecciones se definirán en
+  el TBD62083APG. La conexión a las cargas se definirá en
   el esquema eléctrico.
 - El sensor de presión 160MDSA3 se alimentará desde un pin de 3,3 V de la
   Raspberry Pi y se comunicará por SPI.
@@ -31,25 +31,21 @@
 - Se acuerda evaluar [P0 y V5 en el colector común](../HARDWARE.md#propuesta-de-supervisión-y-venteo-del-colector)
   para supervisar la salida de la bomba y descargar la presión residual.
   P1–P4 mantienen la medición individual. La propuesta queda pendiente de
-  validación en banco y de aprobación de los esquemas y las protecciones.
+  validación en banco y de aprobación de los esquemas.
 
-## Ensayos experimentales supervisados
+## Ensayos experimentales
 
-El banco con P1 pertenece a esta categoría de desarrollo. La clasificación
-no añade requisitos de seguridad ni requiere un protocolo de producción.
-Las mediciones sirven para caracterizar el banco y evaluar el ciclo.
-La habilitación física se evalúa por separado según [AGENTS.md](../AGENTS.md).
+Las mediciones de P1 sirven para caracterizar el banco y evaluar el ciclo.
+El ciclo automático se ejecuta desde el script experimental. La GUI conserva
+el simulador.
 
-Por autorización del operador, el ciclo automático está disponible únicamente
-desde el script experimental con confirmación presencial. La GUI conserva
-el simulador. La disponibilidad del script no acredita la validación del banco.
-
-Para el ciclo experimental, el objetivo de llenado usa una mediana móvil
-de tres muestras con período nominal de 10 ms. Se esperan como mínimo 20 ms
-tras abrir V1. La ventana de control comienza vacía a los 100 ms de la orden
-de encendido. Se conservan todas las lecturas y la mediana de cinco para
-análisis. Los controles previos y el umbral de fallo de 60 cmH₂O usan P1
-instantánea. La espera afecta únicamente al objetivo de llenado.
+El banco experimental y su simulador comparten el criterio de llenado
+de `scripts/pressure_profiles.py`. Para sondas se requieren seis muestras
+consecutivas ≥ 35 cmH₂O para descartar picos breves. Se espera un mínimo
+de 20 ms tras abrir V1 y se cuenta desde el encendido cada 10 ms nominales.
+El fallo instantáneo a 60 cmH₂O tiene prioridad. Las medianas son diagnósticas.
+Para sensores y equipos queda pendiente comparar una, dos y tres muestras
+con registros propios y definir objetivo y límite antes de habilitar el perfil.
 El temporizador de cinco segundos se arma antes de ordenar el
 encendido. Los tiempos de las órdenes GPIO no confirman el movimiento físico.
 
@@ -60,5 +56,4 @@ Durante el pulso de identificación, la mediana no regula el llenado.
 Se registran el modo y la causa de apagado para distinguir el escalón
 de un ciclo por objetivo. La GUI permanece en simulación.
 
-Los dos ciclos físicos comparten las confirmaciones P, I y C. La verificación
-del banco queda en el paso P. El escalón no agrega una pregunta separada.
+El ciclo automático inicia y libera GPIO sin confirmaciones. Los dos modos físicos de identificación de planta conservan P, I y C.

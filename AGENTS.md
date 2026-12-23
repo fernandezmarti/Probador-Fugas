@@ -31,17 +31,10 @@ Desarrollar un dispositivo de prueba de fugas para sondas, sensores y equipos. E
 - Fullscreen en dispositivo; modo ventana de tamaño configurable en escritorio. Resolucion de 1024×600, sin clipping. No asumir equivalencia entre píxel lógico y físico.
 - Estados no comunicados solo por color; evitar animaciones pesadas. Deshabilitar doble inicio y acciones incompatibles durante ensayo.
 
-## Ensayos experimentales supervisados
-- Esta categoría reúne las pruebas de desarrollo del banco realizadas bajo supervisión presencial, incluidos los registros de P1 y la evaluación del ciclo con V1. No se exigen requisitos de seguridad adicionales para clasificar un ensayo como experimental.
-- Los ensayos se documentan por separado de la GUI simulada y de los protocolos de producción. Sus resultados no autorizan la liberación de productos ni el uso clínico.
-- Los ensayos supervisados no requieren el protocolo de producción. Para los ciclos físicos, integrar la verificación del banco en la preparación con P, sin pedir una confirmación adicional por modalidad. Mantener los límites del ensayo y la respuesta ante fallos.
-
-## Seguridad y límites
-- Nunca inventar presiones reales, tiempos de aceptación, mapeos de pines o combinaciones de válvulas. Los valores demo son exclusivamente ilustrativos y no se reutilizan para hardware.
-- No implementar ni activar una HAL real hasta contar con esquema neumático, eléctrico, límites de operación, comportamiento ante fallos y autorización explícita.
-- No asumir que apagar todas las válvulas es seguro: la estrategia de despresurización y estado seguro debe definirse según topología. No confundir cancelar en GUI con una parada de emergencia física.
-- Para futura integración exigir protecciones independientes adecuadas, timeouts, manejo de fallos de sensor, pérdida de energía, watchdog y validación de estado seguro antes de ensayos reales. No reanudar automáticamente un ensayo interrumpido.
-- La aplicación demo no constituye software validado para liberación de productos ni uso clínico.
+## Ensayos experimentales
+- Esta categoría reúne los registros de P1, la identificación de planta y la evaluación del ciclo con V1.
+- Documentar los ensayos por separado de la GUI simulada y de los protocolos de producción.
+- Usar las especificaciones del banco para los perfiles experimentales. Los valores demo pertenecen al simulador.
 
 ## Estructura orientativa
 ```

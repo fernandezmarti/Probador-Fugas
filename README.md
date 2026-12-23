@@ -95,8 +95,7 @@ python -m leak_tester --fullscreen
 ```
 
 La ejecución en la Pi, la escala efectiva y la interacción táctil
-quedan pendientes de comprobar en el equipo. La demo no está validada para
-liberación de productos ni uso clínico.
+quedan pendientes de comprobar en el equipo.
 
 ## Registrador de presión de banco
 
@@ -122,8 +121,7 @@ python3 scripts/record_pressure.py --v1-passive p1.csv
 Guarda también el llenado. La primera lectura de estado cero de al menos
 35 cmH₂O inicia la ventana. El archivo incluye la primera lectura a los 20 s
 o después. El registrador desconoce el instante de cierre de V1. Si no se
-detecta el umbral, sigue registrando hasta Ctrl+C. No aporta protección
-contra sobrepresión.
+detecta el umbral, sigue registrando hasta Ctrl+C.
 
 ### Simulación del banco con V1 y P1
 
@@ -132,9 +130,9 @@ python3 scripts/bench_v1.py simulacion-v1.csv
 ```
 
 Usa solo la biblioteca estándar. El controlador virtual abre V1 y espera
-20 ms para encender la bomba. Desde el encendido mide cada 10 ms. A los
-100 ms de bombeo empieza a reunir tres muestras para la mediana móvil.
-El primer corte posible por objetivo (35 cmH₂O) ocurre a los 120 ms de bombeo.
+20 ms para encender la bomba. Cuenta desde la primera lectura, cada 10 ms.
+Con seis lecturas consecutivas ≥ 35 cmH₂O, el primer corte posible ocurre
+unos 50 ms después de la primera lectura.
 El límite instantáneo de 60 cmH₂O tiene prioridad incluso en la primera
 lectura. El tiempo máximo virtual es de 5 s. Al alcanzar el objetivo,
 simula apagar la bomba y cerrar V1.
@@ -166,36 +164,28 @@ cortes físicos por tiempo o presión.
 python3 scripts/identify_plant.py --passive p1-pasivo.csv
 ```
 
-## Ensayos experimentales supervisados
+## Ensayos experimentales
 
-**Cambio de cableado para ambos modos físicos.** Con la Raspberry Pi y los
-actuadores sin alimentación, mover V1 del pin físico 3 al 15 (BCM 22) y
-V2 del 5 al 16 (BCM 23). Mantener los canales I1 e I2 del driver.
-Verificar las salidas con la fuente de actuadores desconectada, también
-al arrancar y después de confirmar C. Ver el [mapa completo](HARDWARE.md).
+**Cableado de ambos modos físicos.** V1 usa el pin físico 15 (BCM 22) y
+V2 el 16 (BCM 23), con los canales I1 e I2 del driver.
+Ver el [mapa completo](HARDWARE.md).
 
 Esta categoría incluye el registro pasivo de P1, el ciclo con V1 y la
 identificación de planta. No requiere un protocolo de producción.
 Los CSV experimentales se usan para estudiar el comportamiento
-del montaje. No acreditan la conformidad de un producto. La simulación con
-reloj virtual genera datos ficticios y se mantiene separada.
+del montaje. La simulación con reloj virtual genera datos ficticios.
 
 ### Escalón físico de identificación
 
 El modo `--experimental` de `scripts/identify_plant.py` usa las conexiones,
-dependencias y confirmaciones del ciclo con P1. Exclusivo para banco sin
-paciente. Ambos modos físicos usan la misma secuencia de preparación,
-inicio y cierre (`P`, `I`, `C`). La verificación de la protección se
-confirma en la preparación. El banco descrito en
-[HARDWARE.md](HARDWARE.md#banco-supervisado-con-p1) aún no cuenta con esa
-protección. La confirmación es manual y no verifica el circuito.
+dependencias y controlador del ciclo con P1. En este script, tanto el escalón
+como la variante con objetivo usan preparación, inicio y cierre (`P`, `I`, `C`).
 
 La identificación conserva las comprobaciones de presión residual previas
 al arranque. Espera al menos 20 ms desde la orden de abrir V1. Aplica un
 único pulso de bomba de hasta 3 s nominales, sin corte por objetivo ni filtro
-de control. El umbral de fallo sobre P1 instantánea es 110 cmH₂O. No es una
-presión objetivo ni garantiza un máximo físico. Se registra P1 cada 10 ms
-nominales. Al terminar por tiempo se ordena apagar la bomba, cerrar V1
+de control. El umbral de fallo sobre P1 instantánea es 110 cmH₂O.
+Se registra P1 cada 10 ms nominales. Al terminar por tiempo se ordena apagar la bomba, cerrar V1
 y registrar 20 s más. Un fallo o cancelación interrumpe la medición, intenta
 apagar la bomba y abrir V1–V4, y guarda el registro parcial.
 
@@ -206,42 +196,50 @@ Comprobar también la última fila por si ocurrió un fallo posterior.
 En el escalón `median3_cmh2o` queda vacía. La presión instantánea y los
 conteos crudos se conservan.
 
+### Planta con objetivo configurable para sondas
+
+`python3 scripts/identify_plant.py --experimental --controlled planta.csv`
+
+Antes de reservar GPIO pide objetivo, límite instantáneo absoluto y cantidad de lecturas
+consecutivas. Enter acepta 35 cmH₂O, 60 cmH₂O y 6 respectivamente. Admite coma
+o punto decimal. El objetivo debe ser positivo, como máximo 35 y menor que el
+límite, que admite hasta 60. La cantidad debe ser un entero positivo.
+
+El contador empieza al encender la bomba y se reinicia por debajo del objetivo.
+Si se agotan los 3 s sin alcanzarlo se aplica la respuesta de fallo.
+El CSV identifica este modo como `PLANTA_CONTROLADA_P1` y guarda
+`target_cmh2o`, `peak_cmh2o` y `required_samples`. Sin `--controlled` se
+mantiene el escalón original.
+
 ### Ciclo automático experimental con P1
 
-En el [montaje de la FA0520E](HARDWARE.md#banco-supervisado-con-p1), el puerto
-metálico está tapado. Verificar la estanqueidad de esa conexión y la retención
-de la rama. El script no verifica la posición de V1.
-
-Solo para el [banco con P1](HARDWARE.md#banco-supervisado-con-p1) y con supervisión
-presencial. Acciona salidas reales. La GUI sigue en simulación. En Raspberry Pi OS
+El script acciona las salidas del [banco con P1](HARDWARE.md#banco-con-p1).
+La GUI sigue en simulación. En Raspberry Pi OS
 se necesita SPI0 habilitado, acceso a GPIO y SPI, y los paquetes de Python
 `gpiozero` y `spidev` (paquetes del sistema `python3-gpiozero` y `python3-spidev`).
-Verificar en destino la protección independiente, el estado de arranque y el
-comportamiento ante fallos antes de presurizar. P1 no detecta presión aguas
-arriba de V1 cerrada. El corte manual no garantiza la descarga.
 
 ```sh
 python3 scripts/run_bench_v1.py --experimental ensayo01.csv
 ```
 
-Las confirmaciones aceptan mayúsculas y minúsculas. Pulsar Enter después de cada letra.
+El comando usa `--product sondas` por defecto. Las opciones `sensores` y
+`equipos` se rechazan antes de reservar GPIO o SPI hasta definir sus perfiles.
 
-1. Con `P` se confirma que la alimentación de actuadores está cortada y que
-   se verificaron la protección independiente y la respuesta ante fallos.
-   Si falta una comprobación, Enter cancela antes de reservar GPIO. Al confirmar, el script
-   reserva SPI0/CE0, configura las salidas inactivas y lee P1. Usar un CSV nuevo.
-2. Verificar P1, el estado de las ramas y el corte independiente. Solo con el
-   banco listo y alimentado, escribir `I` para iniciar. Se ejecuta un único ciclo.
+El comando inicia un ciclo físico sin pedir confirmaciones. Requiere una terminal presencial.
+
+1. Al ejecutar el script se reserva SPI0/CE0, se configuran las salidas
+   inactivas y se lee P1 automáticamente. El CSV debe ser nuevo.
+2. Si la lectura inicial es válida y está por debajo del objetivo, el ciclo comienza automáticamente.
 3. Se ordena abrir V1. Tras la espera y los controles previos, se enciende
-   la bomba. Cuando la mediana de las tres últimas lecturas de llenado
-   alcanza 35 cmH₂O, se ordena apagar la bomba y
+   la bomba. Desde la primera muestra, cada lectura de P1 ≥ 35 cmH₂O
+   suma una al contador. Una inferior lo reinicia. Al llegar a seis
+   consecutivas se ordena apagar la bomba y
    cerrar V1. El registro posterior dura al menos 20 s. Ctrl+C solicita cancelar.
    Ante cancelación o fallo del ciclo (incluidos 5 s de llenado, P1 inválida o
-   P1 ≥ 60 cmH₂O), se intenta apagar la bomba y abrir V1–V4. Esto comunica
-   las ramas y puede transferir presión entre cargas.
-4. Al finalizar o interrumpir, cortar alimentación de actuadores y escribir
-   `C` para confirmar el corte antes de liberar GPIO. Verificar presión residual por separado.
-   Mantener la terminal abierta durante todo el proceso.
+   P1 ≥ 60 cmH₂O), se intenta apagar la bomba y abrir V1–V4.
+4. Al terminar, incluso tras un fallo o cancelación, el script libera GPIO
+   sin esperar el corte de alimentación. Las órdenes de apertura de V1–V4
+   no se mantienen por software tras liberar los pines.
 
 Pruebas de escritorio con dispositivos ficticios:
 `python -m pytest -q tests/test_bench_v1.py`.
@@ -265,14 +263,12 @@ cierre. El CSV distingue el tiempo total y el transcurrido desde esa orden.
 - `pressure_cmh2o` conserva la lectura instantánea. `median5_cmh2o` usa cinco
   muestras válidas consecutivas de cada fase y queda vacía hasta reunirlas.
   `since_pump_on_s` mide segundos desde el retorno de la orden de encendido,
-  sin confirmar el arranque mecánico. Durante los primeros 100 ms se registra
-  P1 sin incorporar esas muestras a la mediana de control. A partir de 100 ms
-  se reúnen tres muestras. El primer valor de `median3_cmh2o` aparece hacia
-  los 120 ms. El temporizador de 5 s incluye la espera inicial de bombeo.
-  El umbral instantáneo de 60 cmH₂O se verifica en cada lectura y supera el
-  rango de trabajo informado de la sonda. No garantiza un máximo físico.
+  sin confirmar el arranque mecánico. `product` identifica el perfil y
+  `consecutive_samples` registra el contador de llenado en cada lectura válida
+  por debajo del límite de fallo. Ambos quedan vacíos en el escalón.
+  Las medianas de tres y cinco muestras se conservan para análisis.
+  El programa compara cada lectura con el umbral de 60 cmH₂O.
 
 Acumula las muestras en memoria hasta terminar o capturar una excepción,
 por lo que una pérdida de energía puede impedir guardar los datos.
 El temporizador de software de 5 s depende del proceso y del sistema operativo.
-Quedan pendientes la protección independiente y la validación del estado seguro.

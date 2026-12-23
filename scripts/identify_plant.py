@@ -8,9 +8,11 @@ import time
 from typing import Callable, Iterator, Optional, Sequence, TextIO
 
 if __package__:
+    from .pressure_profiles import PROBE, FillProfile
     from .record_pressure import RAW_MAX, RAW_MIN, decode_pressure, reserve_spi
     from .run_bench_v1 import STEP_DURATION_S, STEP_LIMIT_CMH2O, supervised_cycle
 else:
+    from pressure_profiles import PROBE, FillProfile
     from record_pressure import RAW_MAX, RAW_MIN, decode_pressure, reserve_spi
     from run_bench_v1 import STEP_DURATION_S, STEP_LIMIT_CMH2O, supervised_cycle
 
@@ -63,6 +65,20 @@ def record(stream: TextIO, read: Callable[[], Sequence[int]]) -> None:
             time.sleep(delay)
 
 
+def prompt_profile() -> FillProfile:
+    """Leer parámetros antes de reservar las salidas."""
+    print("Planta con control de sondas. Máximo 3 s. Enter acepta el valor entre corchetes.")
+
+    def ask(label: str, default: float) -> str:
+        return input(f"{label} [{default}]: ").strip().replace(",", ".") or str(default)
+
+    return FillProfile(
+        float(ask("Objetivo en cmH₂O (máximo 35)", PROBE.target_cmh2o)),
+        float(ask("Corte instantáneo en cmH₂O (máximo 60)", PROBE.peak_cmh2o)),
+        int(ask("Cantidad de muestras consecutivas", PROBE.required_samples)),
+    )
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, metavar="ARCHIVO.csv")
@@ -71,10 +87,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     modes.add_argument("--experimental", action="store_true",
                        help="Escalón físico de banco supervisado, sin paciente, hasta 3 s")
     modes.add_argument("--passive", action="store_true", help="Leer SPI0/CE0 hasta Ctrl+C, sin corte físico")
+    parser.add_argument("--controlled", action="store_true",
+                        help="Con --experimental, pedir objetivo, límite y muestras para sondas")
     args = parser.parse_args(argv)
+    if args.controlled and not args.experimental:
+        parser.error("--controlled requiere --experimental")
     try:
         if args.experimental:
-            return supervised_cycle(args.output, opening_ms=20, retry_stale=False, identification=True)
+            custom = prompt_profile() if args.controlled else None
+            return supervised_cycle(args.output, opening_ms=20, retry_stale=False,
+                                    identification=not args.controlled, custom=custom)
         if args.simulate:
             print("SIMULACIÓN. Sin conexión al banco.")
             with args.output.open("x", encoding="utf-8", newline="") as stream:

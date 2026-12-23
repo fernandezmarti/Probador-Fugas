@@ -16,25 +16,26 @@ def test_threshold_and_isolation_order() -> None:
     assert all(row[0] == "SIMULACION" for row in rows)
     assert [row[2] for row in rows[:2]] == ["abrir_v1", "encender_bomba"]
     assert rows[1][1] - rows[0][1] == 20
-    assert next(row[1] for row in rows if row[2] == "activar_control") == 120
+    assert next(row[1] for row in rows if row[2] == "activar_control") == 20
     index = next(i for i, row in enumerate(rows) if row[3] >= 35)
     assert rows[index][3:] == (35, True, True)
     assert [row[3] for row in rows[index-1:index+2]] == [34.875, 35, 35.125]
-    stop, close = rows[index + 2:index + 4]
-    assert stop[2:] == ("apagar_bomba", 35.125, False, True)
-    assert close[2:] == ("cerrar_v1", 35.125, False, False)
+    stop, close = rows[index + 6:index + 8]
+    assert stop[2:] == ("apagar_bomba", 35.625, False, True)
+    assert close[2:] == ("cerrar_v1", 35.625, False, False)
 
 
-def test_simulated_fill_starts_fresh_after_delay() -> None:
+def test_consecutive_target_resets_below_threshold() -> None:
     controller = SimulatedFill()
-    for ms in range(0, 100, 10):
-        assert controller.update(ms, 59) == "llenado"
-    for i, p in enumerate([36, 15, 20, 36]):
-        assert controller.update(100 + i * 10, p) == "llenado"
-    assert controller.update(140, 35) == "objetivo"
-    controller = SimulatedFill()
-    assert [controller.update(ms, 35) for ms in (100, 110, 120)] == [
-        "llenado", "llenado", "objetivo"]
+    for i, p in enumerate([59] * 5 + [34.99] + [35] * 5):
+        assert controller.update(i * 10, p) == "llenado"
+    assert controller.update(110, 35) == "objetivo"
+
+
+@pytest.mark.parametrize("product", ["equipos", "sensores"])
+def test_pending_profile_blocks_before_hardware(product: str) -> None:
+    with pytest.raises(ValueError, match="pendiente"):
+        run_bench_v1.supervised_cycle(Path("unused.csv"), 0, False, product=product)
 
 
 def test_simulated_peak_precedes_filter() -> None:
@@ -83,17 +84,20 @@ def test_requires_experimental_flag(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("cancel", [False, True])
-@pytest.mark.parametrize("step", [False, True])
-def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: bool, step: bool) -> None:
+@pytest.mark.parametrize("step", ["auto", "open", "controlled"])
+def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: bool, step: str) -> None:
     state = {}
     clock = 0.0
-    answers = iter(["p", "i", "c"] if cancel else ["P", "I", "C"])
+    settings = ["32,5", "55", "2"] if step == "controlled" else []
+    commands = "" if step == "auto" else "PIC"
+    answers = iter(settings + list(commands.lower() if cancel else commands))
 
     def sleep(seconds: float) -> None:
         nonlocal clock
         clock += seconds
 
     def answer(prompt: str) -> str:
+        assert step != "auto", prompt
         value = next(answers)
         if value.upper() == "I":
             assert list(state) == [27, 22, 23, 4, 17]
@@ -126,8 +130,19 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
     monkeypatch.setattr("builtins.input", answer)
     output = tmp_path / "cycle.csv"
     monkeypatch.setattr(sys, "argv", ["run_bench_v1.py", "--experimental", str(output)])
-    result = identify_plant.main(["--experimental", str(output)]) if step else run_bench_v1.main()
+    flags = ["--controlled"] if settings else []
+    result = (run_bench_v1.main() if step == "auto" else
+              identify_plant.main(["--experimental", str(output), *flags]))
+    if settings and not cancel:
+        with output.open(encoding="utf-8") as stream:
+            fill = [r for r in csv.DictReader(stream) if r["phase"] == "llenado"]
+        assert len(fill) == 2
+        assert float(fill[-1]["target_cmh2o"]) == 32.5
+        assert float(fill[-1]["peak_cmh2o"]) == 55
+        assert fill[-1]["required_samples"] == "2"
     assert result == (130 if cancel else 0)
+    assert not state[27]
+    assert all(state[pin] == cancel for pin in (22, 23, 4, 17))
     assert ("interrumpido" if cancel else "registro") in output.read_text(encoding="utf-8")
 
 
@@ -255,11 +270,11 @@ def test_peak_at_limit_during_delay(monkeypatch: pytest.MonkeyPatch) -> None:
     assert clock == pytest.approx(.020)
 
 
-def test_delayed_median_ignores_startup_and_isolated_peak(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fill_counts_from_start_and_resets(monkeypatch: pytest.MonkeyPatch) -> None:
     clock = 0.0
     running = False
     output = StringIO()
-    frames = iter([0x2800]*10 + [0x2600, 0x2000, 0x2000, 0x2600, 0x2600])
+    frames = iter([0x2800]*5 + [0x2000] + [0x2600]*6)
 
     def sleep(seconds: float) -> None:
         nonlocal clock
@@ -287,10 +302,10 @@ def test_delayed_median_ignores_startup_and_isolated_peak(monkeypatch: pytest.Mo
     assert .020 <= delay < .031
     fill = [r for r in rows if r["phase"] == "llenado"]
     assert [float(r["since_pump_on_s"]) for r in fill] == pytest.approx(
-        [.001 + i * .010 for i in range(15)])
-    assert all(45 < float(r["pressure_cmh2o"]) < 60 for r in fill[:10])
-    assert all(not r["median3_cmh2o"] for r in fill[:12])
-    assert float(fill[12]["median3_cmh2o"]) < 35 <= float(fill[-1]["median3_cmh2o"])
+        [.001 + i * .010 for i in range(12)])
+    assert [int(r["consecutive_samples"]) for r in fill] == [1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 6]
+    assert all(r["product"] == "sondas" for r in rows)
+    assert float(fill[2]["median3_cmh2o"]) > 35
     assert all(not r["median3_cmh2o"] for r in rows if r["phase"] != "llenado")
     post = [float(r["since_close_s"]) for r in rows if r["phase"] == "registro"]
     assert post[1] - post[0] == pytest.approx(.010)

@@ -91,12 +91,14 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
     clock = 0.0
     settings = ["32,5", "55", "2"] if step == "controlled" else []
     bench = step in ("auto", "pwm", "paused")
-    pwm = step in ("pwm", "paused")
+    pwm = step in ("pwm", "paused", "open")
+    if step == "open":
+        settings = ["62,5", "160"]
     if bench:
         settings = ["62,5" if pwm else "100"]
         if step == "paused":
             settings.extend(["50,5", "100", "30", "10,5"])
-    commands = "" if bench else "PIC"
+    commands = "PIC" if step == "controlled" else ""
     answers = iter(settings + list(commands.lower() if cancel else commands))
 
     def sleep(seconds: float) -> None:
@@ -104,7 +106,7 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
         clock += seconds
 
     def answer(prompt: str) -> str:
-        if bench:
+        if step != "controlled":
             assert not state
         value = next(answers)
         if value.upper() == "I":
@@ -165,13 +167,15 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
     output = tmp_path / "cycle.csv"
     options = ["--pauses"] if step == "paused" else []
     monkeypatch.setattr(sys, "argv", ["run_bench_v1.py", "--experimental", *options, str(output)])
-    flags = ["--controlled"] if settings else []
+    flags = ["--controlled"] if step == "controlled" else []
     result = (run_bench_v1.main() if bench else
               identify_plant.main(["--experimental", str(output), *flags]))
     with output.open(encoding="utf-8") as stream:
         for row in csv.DictReader(stream):
             assert float(row["pump_pwm_percent"]) == (62.5 if pwm else 100)
             assert row["pump_pwm_hz"] == ("100" if pwm else "")
+            if step == "open":
+                assert float(row["peak_cmh2o"]) == 160
             if step == "paused":
                 assert row["rest_target_cmh2o"] == "10.5"
                 assert row["pause_trigger_cmh2o"] == "50.5"

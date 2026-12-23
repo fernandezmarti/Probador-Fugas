@@ -26,7 +26,7 @@ def simulate(scenario: str) -> Iterator[tuple]:
     """Reloj virtual. Curvas ficticias para verificar el corte y el registro."""
     yield ("SIMULACION", 0, "abrir_v1", 0.0, False, True, None, "")
     yield ("SIMULACION", 20, "encender_bomba", 0.0, True, True, None, "")
-    asymptote = 150.0 if scenario == "sobrepresion" else 48.0
+    asymptote = STEP_LIMIT_CMH2O + 3 if scenario == "sobrepresion" else 48.0
     for t in range(0, PULSE_MS + 1, STEP_MS):
         p = asymptote * (1 - exp(-t / 900))
         reason = ""
@@ -85,7 +85,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--simulate", choices=("normal", "sobrepresion"))
     modes.add_argument("--experimental", action="store_true",
-                       help="Escalón físico de banco supervisado, sin paciente, hasta 3 s")
+                       help=f"Escalón físico de hasta {STEP_DURATION_S:g} s con PWM y corte configurables")
     modes.add_argument("--passive", action="store_true", help="Leer SPI0/CE0 hasta Ctrl+C, sin corte físico")
     parser.add_argument("--controlled", action="store_true",
                         help="Con --experimental, pedir objetivo, límite y muestras para sondas")

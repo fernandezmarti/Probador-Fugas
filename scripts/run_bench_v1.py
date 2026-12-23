@@ -24,8 +24,9 @@ else:
 
 SAMPLE_INTERVAL_S = 0.010
 OPENING_MIN_S = 0.020
-STEP_LIMIT_CMH2O = 110.0
-STEP_DURATION_S = 3.0
+STEP_LIMIT_CMH2O = 160.0
+STEP_DURATION_S = 10.0
+CONTROLLED_DURATION_S = 3.0
 RETRY_INTERVAL_S = 0.020
 PWM_FREQUENCY_HZ = 100
 FILL_DURATION_S = 8.0
@@ -95,6 +96,11 @@ def prompt_pwm() -> float:
     return percent
 
 
+def validate_step_limit(limit: float) -> None:
+    if not 0 < limit <= STEP_LIMIT_CMH2O:
+        raise ValueError(f"El corte del escalón debe ser positivo y ≤ {STEP_LIMIT_CMH2O:g} cmH₂O")
+
+
 def cycle_profile(product: str, identification: bool, custom: Optional[FillProfile]) -> FillProfile:
     base = get_profile(product)
     if custom is None:
@@ -108,6 +114,7 @@ def run_cycle(
     pump: Output, valves: Sequence[Output], read: Callable[[], Sequence[int]], file: TextIO,
     *, opening_ms: float = 0, retry_stale: bool = False, product: str = "sondas", identification: bool = False,
     custom: Optional[FillProfile] = None, pauses: Optional[Pauses] = None,
+    step_limit: float = STEP_LIMIT_CMH2O,
 ) -> None:
     """Ejecutar una vez. El propietario de las salidas debe mantener su estado final."""
     profile = cycle_profile(product, identification, custom)
@@ -115,8 +122,12 @@ def run_cycle(
     writer = csv.writer(file)
     if not isfinite(opening_ms) or opening_ms < 0:
         raise ValueError("Tiempo de apertura inválido")
-    duration = STEP_DURATION_S if identification or custom is not None else FILL_DURATION_S
-    limit = STEP_LIMIT_CMH2O if identification else profile.peak_cmh2o
+    duration = CONTROLLED_DURATION_S if custom is not None else FILL_DURATION_S
+    limit = profile.peak_cmh2o
+    if identification:
+        validate_step_limit(step_limit)
+        duration = STEP_DURATION_S
+        limit = step_limit
     mode = "ESCALON_P1" if identification else "CICLO_P1"
     if custom is not None:
         mode = "PLANTA_CONTROLADA_P1"
@@ -355,14 +366,21 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
     if not sys.stdin.isatty():
         raise RuntimeError("Se requiere una terminal presencial")
     print("BANCO REAL. Sin P0 ni venteo. Una falla puede comunicar V1–V4.")
+    percent = 100.0
+    step_limit = STEP_LIMIT_CMH2O
     if identification:
-        print("IDENTIFICACIÓN EN BANCO. Sin paciente. Pulso de hasta 3 s sin objetivo de presión. "
-              "Fallo por P1 ≥ 110 cmH₂O. P1 no supervisa la bomba si V1 queda cerrada.")
+        print(f"IDENTIFICACIÓN EN BANCO. Sin paciente. Pulso de hasta {STEP_DURATION_S:g} s "
+              "sin objetivo de presión. P1 no supervisa la bomba si V1 queda cerrada. "
+              "Inicio automático tras ingresar PWM y corte y comprobar P1.")
+        percent = prompt_pwm()
+        raw_limit = input(f"Corte instantáneo de P1 en cmH₂O (máximo {STEP_LIMIT_CMH2O:g}): ")
+        step_limit = float(raw_limit.strip().replace(",", "."))
+        validate_step_limit(step_limit)
+        print(f"Bomba al {percent:g} %. Fallo por P1 ≥ {step_limit:g} cmH₂O.")
     else:
         print(f"{product}: {profile.required_samples} lecturas consecutivas ≥ "
               f"{profile.target_cmh2o} cmH₂O desde el arranque. Fallo ≥ {profile.peak_cmh2o} cmH₂O.")
-    interactive = identification or custom is not None
-    percent = 100.0
+    interactive = custom is not None
     pauses = None
     if interactive:
         print("P confirma alimentación de actuadores cortada, protección independiente "
@@ -370,7 +388,7 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
         if input("P + Enter para confirmar y preparar. Enter para cancelar: ").strip().upper() != "P":
             print("Preparación cancelada antes de reservar GPIO.")
             return 2
-    else:
+    elif not identification:
         percent = prompt_pwm()
         if use_pauses:
             trigger = input(
@@ -413,6 +431,8 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
         status, raw, pressure = decode_pressure(read())
         if pressure is None or not RAW_MIN <= raw <= RAW_MAX:
             raise RuntimeError(f"Lectura P1 inválida antes del ciclo (status={status}, raw={raw})")
+        if identification and pressure >= step_limit:
+            raise RuntimeError("P1 inicial alcanza el corte del escalón. Arranque inhibido")
         if pressure >= profile.target_cmh2o:
             raise RuntimeError(f"P1 inicial de {pressure:.2f} cmH₂O alcanza el objetivo. Arranque inhibido")
         file = stack.enter_context(output.open("x", newline="", encoding="utf-8"))
@@ -428,7 +448,8 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
             print("Ciclo en curso. Ctrl+C solicita cancelación.", flush=True)
             wait_next(precheck)
             run_cycle(pump, valves, read, file, opening_ms=opening_ms, retry_stale=retry_stale,
-                      product=product, identification=identification, custom=custom, pauses=pauses)
+                      product=product, identification=identification, custom=custom, pauses=pauses,
+                      step_limit=step_limit)
             print(f"Registro completo: {output}. La carga puede seguir presurizada.")
         except BaseException as error:
             print(f"Ciclo interrumpido: {type(error).__name__} {error}", file=sys.stderr)

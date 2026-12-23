@@ -14,10 +14,11 @@ def test_unconfirmed_bench_exits_before_io(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setitem(sys.modules, "spidev", SimpleNamespace())
     monkeypatch.setitem(sys.modules, "gpiozero", SimpleNamespace(DigitalOutputDevice=None))
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: True))
-    monkeypatch.setattr("builtins.input", lambda prompt: "")
+    answers = iter(["35", "60", "6", ""])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     monkeypatch.setattr(bench, "reserve_spi", lambda: pytest.fail("SPI reservado"))
     output = tmp_path / "step.csv"
-    assert plant.main(["--experimental", str(output)]) == 2
+    assert plant.main(["--experimental", "--controlled", str(output)]) == 2
     assert not output.exists()
 
 
@@ -32,12 +33,12 @@ def test_step(tmp_path: Path, scenario: str) -> None:
     stop = next(r for r in rows if r["event"] == "apagar_bomba")
     ms = int(stop["elapsed_ms"]) - int(start["elapsed_ms"])
     fill = [float(r["pressure_cmh2o"]) for r in rows if r["event"] == "llenado"]
-    assert 35 < max(fill) < 110
+    assert 35 < max(fill) < 160
     if scenario == "normal":
-        assert ms == 3000 and stop["stop_reason"] == "tiempo"
+        assert ms == 10000 and stop["stop_reason"] == "tiempo"
     else:
-        assert ms < 3000 and stop["stop_reason"] == "sobrepresion"
-        assert float(stop["pressure_cmh2o"]) >= 110
+        assert ms < 10000 and stop["stop_reason"] == "sobrepresion"
+        assert float(stop["pressure_cmh2o"]) >= 160
     assert stop["pump_on"] == "False"
     post = [r for r in rows if r["event"] == "registro"]
     assert len(post) == 2001 and float(post[-1]["since_close_s"]) == 20
@@ -68,7 +69,13 @@ def test_passive_readings(monkeypatch: pytest.MonkeyPatch) -> None:
     assert float(rows[3]["pressure_cmh2o"]) > 110
 
 
-@pytest.mark.parametrize("fault", [None, "pressure", "sensor"])
+@pytest.mark.parametrize("limit", [0, -1, float("nan"), float("inf"), 160.1])
+def test_invalid_step_limit(limit: float) -> None:
+    with pytest.raises(ValueError, match="corte"):
+        bench.validate_step_limit(limit)
+
+
+@pytest.mark.parametrize("fault", [None, "pressure", "sensor", "custom_limit"])
 def test_step_controller(monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
     clock = 0.0
     running = False
@@ -91,7 +98,7 @@ def test_step_controller(monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
             return 0, 8192, 0.0
         if fault == "sensor":
             return 2, 8192, None
-        return 0, 12000, 110.0 if fault else 70.0
+        return 0, 12000, 160.0 if fault == "pressure" else 70.0
 
     monkeypatch.setattr(bench, "time", SimpleNamespace(monotonic=lambda: clock, sleep=sleep))
     monkeypatch.setattr(bench, "decode_pressure", reading)
@@ -99,7 +106,7 @@ def test_step_controller(monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
     args = (SimpleNamespace(on=start, off=stop), [valve]*4, lambda: [], output)
     if fault:
         with pytest.raises(RuntimeError):
-            bench.run_cycle(*args, identification=True)
+            bench.run_cycle(*args, identification=True, step_limit=70 if fault == "custom_limit" else 160)
     else:
         bench.run_cycle(*args, identification=True)
     assert not running
@@ -111,10 +118,10 @@ def test_step_controller(monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
     elapsed = float(off["elapsed_s"]) - float(on["elapsed_s"])
     if fault:
         assert elapsed == pytest.approx(0)
-        assert off["stop_reason"] == ("sobrepresion" if fault == "pressure" else "fallo")
+        assert off["stop_reason"] == ("fallo" if fault == "sensor" else "sobrepresion")
         assert rows[-1]["phase"] == "interrumpido"
     else:
-        assert elapsed == pytest.approx(3)
+        assert elapsed == pytest.approx(10)
         assert off["stop_reason"] == "tiempo"
         assert float(rows[-1]["since_close_s"]) >= 20
 

@@ -118,12 +118,15 @@ conectada a la rama y la otra a la atmósfera, con polaridad confirmada por
 el operador. Falta distinguir un pico de una presión retenida y determinar
 dónde se midieron los 60 cmH₂O con V1 cerrada.
 
-El ensayo de identificación usa un pulso nominal de hasta 3 s
-y un umbral de fallo de 110 cmH₂O en P1. El ciclo habitual conserva su
+El escalón a lazo abierto usa un pulso nominal de hasta 10 s con PWM
+configurable y corte seleccionable hasta 160 cmH₂O en P1. El extremo de
+160 mbar de la conversión configurada equivale a unos 163,15 cmH₂O. La variante
+`--controlled` conserva 3 s y salida continua. El ciclo habitual conserva su
 umbral de 80 cmH₂O. Ambos dependen del muestreo y del tiempo de respuesta
 de los actuadores.
 
-El ciclo automático prepara las salidas al arrancar. El script de planta pide `P` antes de prepararlas.
+El ciclo automático y el escalón preparan las salidas tras ingresar los parámetros.
+Solo la variante `--controlled` pide `P` antes de prepararlas.
 El registro pasivo y la simulación no solicitan confirmaciones de actuadores.
 
 ## Propuesta de supervisión y venteo del colector

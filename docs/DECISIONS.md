@@ -60,8 +60,10 @@ El ciclo automático solicita el ciclo útil de la bomba antes de reservar GPIO.
 Se mantiene constante durante el llenado. Al 100 % conserva la salida digital
 original. Para valores menores se usa PWM a 100 Hz, frecuencia inicial de
 GPIO Zero pendiente de caracterización. El ciclo inicia y libera GPIO sin
-confirmaciones adicionales. Los dos modos físicos de identificación de planta
-conservan salida continua y confirmaciones P, I y C.
+confirmaciones adicionales. El escalón a lazo abierto dura hasta 10 s y
+solicita solo PWM y corte instantáneo (máximo 160 cmH₂O). La variante
+con objetivo mantiene 3 s, salida continua y confirmaciones P, I y C.
+El escalón simulado dura hasta 10 s con el corte fijo en 160 cmH₂O.
 
 Con `--pauses`, el ciclo automático separa el corte de cada pulso de la
 evaluación de P1 con la bomba detenida y V1 cerrada. La espera de

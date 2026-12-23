@@ -144,8 +144,8 @@ de reloj virtual. No accede a GPIO ni SPI y no requiere P0 ni V5.
 
 `scripts/identify_plant.py` ofrece tres modos excluyentes. Solo
 `--experimental` acciona GPIO. En simulación genera una
-curva ficticia con 20 ms desde V1 hasta la bomba, un pulso de hasta 3 s
-sin control por objetivo, corte virtual a partir de 110 cmH₂O y 20 s
+curva ficticia con 20 ms desde V1 hasta la bomba, un pulso de hasta 10 s
+sin control por objetivo, corte virtual a partir de 160 cmH₂O y 20 s
 de registro posterior. El CSV identifica la causa en `stop_reason`.
 La curva sirve para probar la lógica y no caracteriza la sonda.
 
@@ -178,13 +178,23 @@ del montaje. La simulación con reloj virtual genera datos ficticios.
 ### Escalón físico de identificación
 
 El modo `--experimental` de `scripts/identify_plant.py` usa las conexiones,
-dependencias y controlador del ciclo con P1. En este script, tanto el escalón
-como la variante con objetivo usan preparación, inicio y cierre (`P`, `I`, `C`).
+dependencias y controlador del ciclo con P1. Solo la variante con objetivo
+(`--controlled`) pide confirmaciones `P`, `I` y `C`.
+
+`python3 scripts/identify_plant.py --experimental planta.csv`
+
+Antes de preparar el banco, ingresar el PWM (mayor que 0 y hasta 100 %)
+y el corte instantáneo de P1 (mayor que 0 y hasta 160 cmH₂O). Ambos valores
+son obligatorios y admiten coma o punto decimal. El CSV los guarda en
+`pump_pwm_percent` y `peak_cmh2o`. Al 100 % la alimentación es continua.
+Para porcentajes inferiores se solicita PWM a 100 Hz. El escalón arranca
+automáticamente tras ingresar ambos valores y superar los controles previos.
+Al terminar o interrumpirse se liberan los GPIO sin esperar confirmación.
 
 La identificación conserva las comprobaciones de presión residual previas
 al arranque. Espera al menos 20 ms desde la orden de abrir V1. Aplica un
-único pulso de bomba de hasta 3 s nominales, sin corte por objetivo ni filtro
-de control. El umbral de fallo sobre P1 instantánea es 110 cmH₂O.
+único pulso de bomba de hasta 10 s nominales, sin corte por objetivo ni filtro
+de control. Si P1 alcanza o supera el corte ingresado se interrumpe el ensayo.
 Se registra P1 cada 10 ms nominales. Al terminar por tiempo se ordena apagar la bomba, cerrar V1
 y registrar 20 s más. Un fallo o cancelación interrumpe la medición, intenta
 apagar la bomba y abrir V1–V4, y guarda el registro parcial.

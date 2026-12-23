@@ -8,11 +8,11 @@ import time
 from typing import Callable, Iterator, Optional, Sequence, TextIO
 
 if __package__:
-    from .pressure_profiles import PROBE, FillProfile
+    from .pressure_profiles import PLANT_PROBE as PROBE, FillProfile
     from .record_pressure import RAW_MAX, RAW_MIN, decode_pressure, reserve_spi
     from .run_bench_v1 import STEP_DURATION_S, STEP_LIMIT_CMH2O, supervised_cycle
 else:
-    from pressure_profiles import PROBE, FillProfile
+    from pressure_profiles import PLANT_PROBE as PROBE, FillProfile
     from record_pressure import RAW_MAX, RAW_MIN, decode_pressure, reserve_spi
     from run_bench_v1 import STEP_DURATION_S, STEP_LIMIT_CMH2O, supervised_cycle
 

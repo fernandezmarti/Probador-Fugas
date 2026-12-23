@@ -43,7 +43,7 @@ El banco experimental y su simulador comparten el criterio de llenado
 de `scripts/pressure_profiles.py`. Para sondas se requieren seis muestras
 consecutivas ≥ 35 cmH₂O para descartar picos breves. Se espera un mínimo
 de 20 ms tras abrir V1 y se cuenta desde el encendido cada 10 ms nominales.
-El fallo instantáneo a 60 cmH₂O tiene prioridad. Las medianas son diagnósticas.
+El fallo instantáneo a 80 cmH₂O tiene prioridad. Las medianas son diagnósticas.
 Para sensores y equipos queda pendiente comparar una, dos y tres muestras
 con registros propios y definir objetivo y límite antes de habilitar el perfil.
 El temporizador de cinco segundos se arma antes de ordenar el
@@ -56,4 +56,17 @@ Durante el pulso de identificación, la mediana no regula el llenado.
 Se registran el modo y la causa de apagado para distinguir el escalón
 de un ciclo por objetivo. La GUI permanece en simulación.
 
-El ciclo automático inicia y libera GPIO sin confirmaciones. Los dos modos físicos de identificación de planta conservan P, I y C.
+El ciclo automático solicita el ciclo útil de la bomba antes de reservar GPIO.
+Se mantiene constante durante el llenado. Al 100 % conserva la salida digital
+original. Para valores menores se usa PWM a 100 Hz, frecuencia inicial de
+GPIO Zero pendiente de caracterización. El ciclo inicia y libera GPIO sin
+confirmaciones adicionales. Los dos modos físicos de identificación de planta
+conservan salida continua y confirmaciones P, I y C.
+
+Con `--pauses`, el ciclo automático separa el corte de cada pulso de la
+evaluación de P1 con la bomba detenida. El operador define la duración
+máxima de pulso, la espera y la consigna en reposo. El plazo global de
+llenado se mantiene entre pulsos. Sin esa opción se conserva el ciclo continuo.
+Se admite una pausa anticipada por una sola muestra durante el pulso.
+El corte instantáneo de 80 cmH₂O tiene prioridad incluso si la lectura cruza
+ambos umbrales a la vez.

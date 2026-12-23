@@ -90,14 +90,23 @@ El operador confirmó bomba BCM 27 activa en HIGH, V1–V4 descritas inicialment
 y activas en HIGH, y P1 en SPI0/CE0 con la conversión calibrada indicada arriba.
 El banco actual no incluye P0 ni válvula de venteo común.
 
+El operador informó alimentación de 5 V y consumo aproximado de 100 mA.
+Quedan por medir la corriente de arranque y el mínimo ciclo útil de arranque
+con carga. El bench solicita PWM a 100 Hz en BCM 27 para porcentajes menores
+que 100. La frecuencia y el caudal efectivos quedan por verificar en la Pi.
+
 El controlador experimental muestrea cada 10 ms nominales y espera al menos
 20 ms entre la orden de apertura de V1 y el encendido. Para sondas se cuentan
 desde el arranque seis lecturas consecutivas de P1 ≥ 35 cmH₂O. Una lectura
 inferior reinicia la cuenta. El máximo de llenado es 5 s.
-El umbral de fallo de 60 cmH₂O en P1 se aplica desde la primera lectura.
+El umbral de fallo de 80 cmH₂O en P1 se aplica desde la primera lectura.
 Al alcanzar el objetivo se ordena apagar la bomba, cerrar V1
 y registrar 20 s desde la orden de cierre. Ante fallo o cancelación se solicita
 apagar la bomba y abrir V1–V4. P1 mide del lado de la carga.
+
+En el modo opcional con pausas, V1 permanece abierta mientras la bomba
+está detenida. Queda por medir si hay retorno de aire a través de la bomba
+y contrastar P1 en reposo con el inflado observado para cada sonda.
 
 El operador midió 60 cmH₂O en una prueba de 60 s con las válvulas cerradas.
 
@@ -110,7 +119,7 @@ dónde se midieron los 60 cmH₂O con V1 cerrada.
 
 El ensayo de identificación usa un pulso nominal de hasta 3 s
 y un umbral de fallo de 110 cmH₂O en P1. El ciclo habitual conserva su
-umbral de 60 cmH₂O. Ambos dependen del muestreo y del tiempo de respuesta
+umbral de 80 cmH₂O. Ambos dependen del muestreo y del tiempo de respuesta
 de los actuadores.
 
 El ciclo automático prepara las salidas al arrancar. El script de planta pide `P` antes de prepararlas.

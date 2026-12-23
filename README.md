@@ -133,7 +133,7 @@ Usa solo la biblioteca estándar. El controlador virtual abre V1 y espera
 20 ms para encender la bomba. Cuenta desde la primera lectura, cada 10 ms.
 Con seis lecturas consecutivas ≥ 35 cmH₂O, el primer corte posible ocurre
 unos 50 ms después de la primera lectura.
-El límite instantáneo de 60 cmH₂O tiene prioridad incluso en la primera
+El límite instantáneo de 80 cmH₂O tiene prioridad incluso en la primera
 lectura. El tiempo máximo virtual es de 5 s. Al alcanzar el objetivo,
 simula apagar la bomba y cerrar V1.
 El CSV nuevo incluye los eventos y
@@ -225,9 +225,15 @@ python3 scripts/run_bench_v1.py --experimental ensayo01.csv
 El comando usa `--product sondas` por defecto. Las opciones `sensores` y
 `equipos` se rechazan antes de reservar GPIO o SPI hasta definir sus perfiles.
 
-El comando inicia un ciclo físico sin pedir confirmaciones. Requiere una terminal presencial.
+En una terminal presencial, ingresar el porcentaje de PWM de la bomba.
+Se admite un número mayor que 0 y hasta 100, con punto o coma decimal.
+Enter sin valor cancela con error. **Tras ingresar el porcentaje, el ensayo
+físico comienza automáticamente** si pasan los controles previos.
+Con 100 se usa salida digital continua. Con valores menores se pide PWM a
+100 Hz en BCM 27 mediante GPIO Zero. El backend debe admitir PWM.
+El porcentaje indica ciclo útil, no caudal medido.
 
-1. Al ejecutar el script se reserva SPI0/CE0, se configuran las salidas
+1. Tras ingresar los parámetros se reserva SPI0/CE0, se configuran las salidas
    inactivas y se lee P1 automáticamente. El CSV debe ser nuevo.
 2. Si la lectura inicial es válida y está por debajo del objetivo, el ciclo comienza automáticamente.
 3. Se ordena abrir V1. Tras la espera y los controles previos, se enciende
@@ -236,10 +242,36 @@ El comando inicia un ciclo físico sin pedir confirmaciones. Requiere una termin
    consecutivas se ordena apagar la bomba y
    cerrar V1. El registro posterior dura al menos 20 s. Ctrl+C solicita cancelar.
    Ante cancelación o fallo del ciclo (incluidos 5 s de llenado, P1 inválida o
-   P1 ≥ 60 cmH₂O), se intenta apagar la bomba y abrir V1–V4.
+   P1 ≥ 80 cmH₂O), se intenta apagar la bomba y abrir V1–V4.
 4. Al terminar, incluso tras un fallo o cancelación, el script libera GPIO
    sin esperar el corte de alimentación. Las órdenes de apertura de V1–V4
    no se mantienen por software tras liberar los pines.
+
+#### Llenado con pausas opcionales
+
+`python3 scripts/run_bench_v1.py --experimental --pauses ensayo.csv`
+
+Después del PWM, ingresar un umbral opcional de pausa instantánea en cmH₂O
+(desde 35 inclusive hasta 80 exclusivo, Enter lo desactiva). Una sola lectura
+que alcance ese valor durante el bombeo interrumpe el pulso y pasa al reposo.
+El CSV registra `pause_trigger_cmh2o` y la orden `pausar_bomba_por_pico`.
+Si la muestra ya alcanza 80 cmH₂O, prevalece el fallo y no hay reintento.
+
+Luego ingresar duración máxima del pulso en ms (mínimo 10),
+espera positiva en ms y objetivo en reposo en cmH₂O (mayor que 0 y hasta 35).
+El pulso termina al cumplir su duración o al reunir seis lecturas ≥ 35 cmH₂O,
+lo que ocurra primero. V1 sigue abierta durante la pausa.
+
+El CSV usa el modo `PAUSAS_P1`. Cada `pausar_bomba` inicia una espera
+(`pausa`) seguida de medición (`reposo`). Seis muestras seguidas ≥ objetivo
+de reposo terminan el llenado. Seis inferiores permiten otro pulso si queda
+tiempo. Con lecturas alternantes la bomba permanece apagada. Se conserva
+el límite instantáneo de 80 cmH₂O y los 5 s incluyen todas las pausas.
+Al alcanzar el objetivo se cierra V1 y se registran 20 s.
+
+`pulse_ms`, `settle_ms` y `rest_target_cmh2o` guardan la configuración.
+`since_pump_on_s` se reinicia con cada pulso. P1 con V1 abierta también
+depende de la retención de la bomba. No determina por sí sola el volumen del globo.
 
 Pruebas de escritorio con dispositivos ficticios:
 `python -m pytest -q tests/test_bench_v1.py`.
@@ -248,6 +280,9 @@ El controlador comprueba P1 durante el llenado y los 20 s tras la orden de
 cierre. El CSV distingue el tiempo total y el transcurrido desde esa orden.
 
 - El ciclo usa un período nominal de 10 ms, compensando el tiempo de lectura.
+  El CSV guarda la consigna de llenado en `pump_pwm_percent` y la frecuencia
+  solicitada en `pump_pwm_hz` (vacía para salida continua), incluso en las
+  filas de registro posterior con la bomba apagada.
   La bomba espera al menos 20 ms desde el fin de la orden de abrir V1.
   Con `--opening-ms` se puede ampliar la espera. Durante ese intervalo se
   comprueba P1 sin alimentar la ventana de control. Una lectura de 35 cmH₂O
@@ -267,7 +302,7 @@ cierre. El CSV distingue el tiempo total y el transcurrido desde esa orden.
   `consecutive_samples` registra el contador de llenado en cada lectura válida
   por debajo del límite de fallo. Ambos quedan vacíos en el escalón.
   Las medianas de tres y cinco muestras se conservan para análisis.
-  El programa compara cada lectura con el umbral de 60 cmH₂O.
+  El programa compara cada lectura con el umbral de 80 cmH₂O.
 
 Acumula las muestras en memoria hasta terminar o capturar una excepción,
 por lo que una pérdida de energía puede impedir guardar los datos.

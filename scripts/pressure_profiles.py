@@ -15,7 +15,8 @@ class FillProfile:
             raise ValueError("Perfil de llenado inválido")
 
 
-PROBE = FillProfile(target_cmh2o=35, peak_cmh2o=60, required_samples=6)
+PROBE = FillProfile(target_cmh2o=35, peak_cmh2o=80, required_samples=6)
+PLANT_PROBE = FillProfile(target_cmh2o=35, peak_cmh2o=60, required_samples=6)
 PROFILES: dict[str, Optional[FillProfile]] = {
     "sondas": PROBE,
     "sensores": None,

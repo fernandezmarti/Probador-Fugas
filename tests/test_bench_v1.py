@@ -39,12 +39,12 @@ def test_pending_profile_blocks_before_hardware(product: str) -> None:
 
 
 def test_simulated_peak_precedes_filter() -> None:
-    assert SimulatedFill().update(0, 60) == "sobrepresión"
+    assert SimulatedFill().update(0, 80) == "sobrepresión"
     controller = SimulatedFill()
     for i in range(4):
         assert controller.update(i * 20, 36) == "llenado"
-    assert controller.update(80, 61) == "sobrepresión"
-    assert SimulatedFill().update(100, 60) == "sobrepresión"
+    assert controller.update(80, 81) == "sobrepresión"
+    assert SimulatedFill().update(100, 80) == "sobrepresión"
     assert SimulatedFill().update(5000, 32) == "tiempo"
     assert SimulatedFill().update(0, float("nan")) == "error"
 
@@ -84,12 +84,18 @@ def test_requires_experimental_flag(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("cancel", [False, True])
-@pytest.mark.parametrize("step", ["auto", "open", "controlled"])
+@pytest.mark.parametrize("step", ["auto", "pwm", "paused", "open", "controlled"])
 def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: bool, step: str) -> None:
     state = {}
     clock = 0.0
     settings = ["32,5", "55", "2"] if step == "controlled" else []
-    commands = "" if step == "auto" else "PIC"
+    bench = step in ("auto", "pwm", "paused")
+    pwm = step in ("pwm", "paused")
+    if bench:
+        settings = ["62,5" if pwm else "100"]
+        if step == "paused":
+            settings.extend(["50,5", "100", "30", "10,5"])
+    commands = "" if bench else "PIC"
     answers = iter(settings + list(commands.lower() if cancel else commands))
 
     def sleep(seconds: float) -> None:
@@ -97,7 +103,8 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
         clock += seconds
 
     def answer(prompt: str) -> str:
-        assert step != "auto", prompt
+        if bench:
+            assert not state
         value = next(answers)
         if value.upper() == "I":
             assert list(state) == [27, 22, 23, 4, 17]
@@ -113,7 +120,27 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
         return nullcontext(SimpleNamespace(on=lambda: state.update({pin: True}),
                                            off=lambda: state.update({pin: False})))
 
+    class FakePWM:
+        def __init__(self, pin: int, active_high: bool, initial_value: float, frequency: int):
+            assert pwm and pin == 27 and active_high
+            assert initial_value == 0 and frequency == 100
+            state[pin] = initial_value
+
+        @property
+        def value(self) -> float:
+            return state[27]
+
+        @value.setter
+        def value(self, duty: float) -> None:
+            assert duty == .625 and state[22]
+            state[27] = duty
+
+        def off(self) -> None:
+            state[27] = 0
+
     def transfer(data: list[int]) -> bytes:
+        if step == "paused" and state[22] and clock > .06 and not state[27]:
+            return b"\x23\x00"
         if state[27]:
             assert state[22] and not state[23]
             if cancel:
@@ -123,17 +150,26 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
 
     spi = SimpleNamespace(open=lambda bus, ce: None, close=lambda: None, xfer2=transfer)
     monkeypatch.setitem(sys.modules, "spidev", SimpleNamespace(SpiDev=lambda: spi))
-    monkeypatch.setitem(sys.modules, "gpiozero", SimpleNamespace(DigitalOutputDevice=device))
+    monkeypatch.setitem(sys.modules, "gpiozero", SimpleNamespace(
+        DigitalOutputDevice=device, PWMOutputDevice=lambda *a, **kw: nullcontext(FakePWM(*a, **kw))))
     monkeypatch.setattr(run_bench_v1, "reserve_spi", nullcontext)
     monkeypatch.setattr(run_bench_v1, "time", SimpleNamespace(monotonic=lambda: clock, sleep=sleep))
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: True))
     monkeypatch.setattr("builtins.input", answer)
     output = tmp_path / "cycle.csv"
-    monkeypatch.setattr(sys, "argv", ["run_bench_v1.py", "--experimental", str(output)])
+    options = ["--pauses"] if step == "paused" else []
+    monkeypatch.setattr(sys, "argv", ["run_bench_v1.py", "--experimental", *options, str(output)])
     flags = ["--controlled"] if settings else []
-    result = (run_bench_v1.main() if step == "auto" else
+    result = (run_bench_v1.main() if bench else
               identify_plant.main(["--experimental", str(output), *flags]))
-    if settings and not cancel:
+    with output.open(encoding="utf-8") as stream:
+        for row in csv.DictReader(stream):
+            assert float(row["pump_pwm_percent"]) == (62.5 if pwm else 100)
+            assert row["pump_pwm_hz"] == ("100" if pwm else "")
+            if step == "paused":
+                assert row["rest_target_cmh2o"] == "10.5"
+                assert row["pause_trigger_cmh2o"] == "50.5"
+    if step == "controlled" and not cancel:
         with output.open(encoding="utf-8") as stream:
             fill = [r for r in csv.DictReader(stream) if r["phase"] == "llenado"]
         assert len(fill) == 2
@@ -144,6 +180,89 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
     assert not state[27]
     assert all(state[pin] == cancel for pin in (22, 23, 4, 17))
     assert ("interrumpido" if cancel else "registro") in output.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("raw", ["", "abc", "nan", "inf", "-5", "0", "100,1"])
+def test_invalid_pwm(monkeypatch: pytest.MonkeyPatch, raw: str) -> None:
+    monkeypatch.setattr("builtins.input", lambda _: raw)
+    with pytest.raises(ValueError, match="PWM"):
+        run_bench_v1.prompt_pwm()
+
+
+@pytest.mark.parametrize("scenario", ["held", "retry", "peak", "timeout", "invalid", "trigger", "jump"])
+def test_pause_control(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
+    clock = 0.0
+    starts = 0
+    running = opened = False
+    output = StringIO()
+
+    def sleep(seconds: float) -> None:
+        nonlocal clock
+        clock += seconds
+
+    def start() -> None:
+        nonlocal starts, running
+        assert opened and not running
+        starts += 1
+        running = True
+
+    def stop() -> None:
+        nonlocal running
+        running = False
+
+    def valve(value: bool) -> None:
+        nonlocal opened
+        assert not running
+        opened = value
+
+    def read() -> bytes:
+        if running:
+            if scenario == "trigger":
+                return b"\x2b\x00"
+            if scenario == "jump":
+                return b"\x2e\x00"
+            return b"\x26\x00"
+        if not opened or not starts:
+            return b"\x20\x00"
+        if scenario == "timeout" or (scenario in ("retry", "trigger") and starts == 1):
+            return b"\x20\x00"
+        return {"peak": b"\x2e\x00", "invalid": b"\x60\x00"}.get(scenario, b"\x23\x00")
+
+    monkeypatch.setattr(run_bench_v1, "time", SimpleNamespace(monotonic=lambda: clock, sleep=sleep))
+    v1 = SimpleNamespace(on=lambda: valve(True), off=lambda: valve(False))
+    pulse = 200 if scenario == "held" else 30
+    error = {"peak": RuntimeError, "jump": RuntimeError, "invalid": RuntimeError,
+             "timeout": TimeoutError}.get(scenario)
+    trigger = 65 if scenario in ("trigger", "jump") else None
+    with pytest.raises(error) if error else nullcontext():
+        run_bench_v1.run_cycle(SimpleNamespace(on=start, off=stop), [v1], read, output,
+                               pauses=run_bench_v1.Pauses(pulse, 20, 10, trigger))
+    assert not running
+    rows = list(csv.DictReader(StringIO(output.getvalue())))
+    assert all(r["mode"] == "PAUSAS_P1" for r in rows)
+    if error:
+        assert opened
+        if scenario == "timeout":
+            assert 5 <= clock < 5.1
+        else:
+            assert starts == 1
+        return
+    assert not opened and starts == (2 if scenario in ("retry", "trigger") else 1)
+    assert any(r["stop_reason"] == "objetivo_reposo" for r in rows)
+    assert len([r for r in rows if r["phase"] == "reposo"]) == starts * 6
+    command = "pausar_bomba_por_pico" if scenario == "trigger" else "pausar_bomba"
+    pauses = [r for r in rows if r["command"] == command]
+    assert len(pauses) == starts and all(not r["stop_reason"] for r in pauses)
+    first = next(r for r in rows if r["command"] == "encender_bomba")
+    assert float(pauses[0]["elapsed_s"]) - float(first["command_end_s"]) == pytest.approx(
+        {"held": .05, "trigger": 0}.get(scenario, .03))
+    assert float(rows[-1]["since_close_s"]) >= 20
+
+
+@pytest.mark.parametrize("trigger", [34, 80, 81, float("nan")])
+def test_invalid_pause_trigger(trigger: float) -> None:
+    with pytest.raises(ValueError, match="umbral"):
+        run_bench_v1.Pauses(100, 30, 10, trigger).validate(run_bench_v1.get_profile("sondas"))
 
 
 @pytest.mark.parametrize("scenario", [
@@ -170,7 +289,7 @@ def test_controller(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
         if scenario == "invalid":
             return b"\x60\x00"
         if scenario == "pressure" or (clock > 1 and scenario == "late_pressure"):
-            return b"\x2a\x00"
+            return b"\x2e\x00"
         if scenario == "spi" and clock > 1:
             raise OSError("SPI")
         return b"\x26\x00"
@@ -207,7 +326,7 @@ def test_opening_and_logging(monkeypatch: pytest.MonkeyPatch, scenario: str) -> 
     device = SimpleNamespace(on=lambda: None, off=lambda: None)
     stale = 0xA000
     extra = {"stale": [stale], "persistent": [stale]*3, "disabled": [stale]}
-    last = {"during": stale, "peak": 0x2A00}.get(scenario, 0x2600)
+    last = {"during": stale, "peak": 0x2E00}.get(scenario, 0x2600)
     opening = [0x2000] * (11 if scenario == "stale" else 13)
     frames = iter([0x2000, *extra.get(scenario, []), *opening,
                    0x2000, 0x2100, 0x2300, 0x2200, last, *([0x2600]*10)])
@@ -261,7 +380,7 @@ def test_peak_at_limit_during_delay(monkeypatch: pytest.MonkeyPatch) -> None:
         running = False
 
     monkeypatch.setattr(run_bench_v1, "time", SimpleNamespace(monotonic=lambda: clock, sleep=sleep))
-    monkeypatch.setattr(run_bench_v1, "decode_pressure", lambda _: (0, 8192, 60.0 if running else 0.0))
+    monkeypatch.setattr(run_bench_v1, "decode_pressure", lambda _: (0, 8192, 80.0 if running else 0.0))
     valve = SimpleNamespace(on=lambda: None, off=lambda: None)
     output = StringIO()
     with pytest.raises(RuntimeError, match="Sobrepresión"):

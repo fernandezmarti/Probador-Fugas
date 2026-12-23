@@ -22,9 +22,24 @@ antes de habilitar el inicio. Los resultados automáticos y visuales se
 conservan en memoria con el identificador de sesión y la versión de la lista.
 El lote opcional se captura en Preparación como texto de un lector en modo
 teclado y se copia a la sesión al iniciar el ensayo.
-Toda la ejecución usa mediciones, etapas y controles de demostración.
+El arranque predeterminado usa mediciones, etapas y controles de demostración.
 
 El controlador admite recibir un simulador por constructor para probar el
 flujo con muestras controladas. El punto de entrada usa el simulador
 determinista. La preparación de la integración física y el pinout de
 referencia están en [HARDWARE.md](../HARDWARE.md).
+
+## Banco físico experimental
+
+Con `--bench`, el controlador recibe un adaptador `Bench`. Este usa QProcess
+para ejecutar `scripts/gui_probe.py` con el mismo intérprete, fuera del hilo
+de Qt. La solicitud JSON incluye perfil, tiempo de comparación y ruta de
+salida. El proceso utiliza el ciclo físico de `run_bench_v1.py`. Comunica
+etapa, tiempo y P1 al cambiar de etapa y aproximadamente cada 100 ms.
+El muestreo y el CSV permanecen a cargo del proceso de banco.
+
+El resultado se obtiene del CSV al liberar las salidas. La sesión espera a
+que terminen proceso e inspección antes de mostrar las medias. El estado de
+medición completa no asigna conformidad. Cancelar solicita SIGTERM y cierra
+el canal de entrada. El proceso comprueba el canal al adquirir muestras.
+Cerrar la ventana durante el ciclo solicita cancelación y espera la salida.

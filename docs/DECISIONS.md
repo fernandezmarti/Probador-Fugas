@@ -99,3 +99,17 @@ La prueba 121 terminó por el límite anterior. No se conoce el comportamiento
 posterior. Las tres reproducciones estiman cuándo se ordenaría el corte,
 sin confirmar volumen ni presión retenida. Los modos anteriores mantienen
 sus parámetros para comparar estrategias.
+
+## Comparación de presión tras el cierre de V1
+
+En `--probe` se usan dos medias aritméticas de un segundo de P1 instantánea.
+La primera comienza a los 50 ms y la segunda a los 15 s por defecto.
+Ambas ventanas se referencian al fin de la orden de cierre y excluyen el
+extremo derecho. Se usan las marcas reales de tiempo porque la cantidad
+de lecturas puede variar. Se conserva el signo de la caída (inicial menos
+final) y el registro mínimo de 20 s. No se clasifica la sonda por este valor.
+
+La interfaz experimental requiere `--bench` al arrancar y limita la selección
+a BA-A-SEMI (Fr8) y BA-006-SEMI (Fr6). Se reutiliza el proceso de ensayo
+fuera del hilo gráfico. Los controles visuales demo no determinan la
+conformidad de la medición física. Los demás productos siguen en simulación.

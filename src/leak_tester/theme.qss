@@ -12,6 +12,8 @@ QFrame[role="panel"] QLabel { background: transparent; }
 QLabel[role="brand"], QLabel[role="stage"] { font-size: 19px; font-weight: bold; }
 QLabel[role="title"] { font-size: 25px; font-weight: bold; }
 QLabel[role="reading"] { font-size: 38px; font-weight: bold; }
+QFrame[role="measurement"] { background: #131b24; border: 1px solid #405365; border-radius: 10px; }
+QLabel[role="pressure"] { color: #83e4d4; font-size: 24px; font-weight: bold; }
 QLabel[role="muted"] { color: #c2d3e0; }
 QLabel[role="badge"] {
     background: #f8d478;
@@ -20,7 +22,7 @@ QLabel[role="badge"] {
     padding: 8px 12px;
     font-weight: bold;
 }
-QPushButton, QComboBox, QLineEdit {
+QPushButton, QComboBox, QLineEdit, QDoubleSpinBox {
     background: #293b4d;
     border: 1px solid #61788b;
     border-radius: 8px;

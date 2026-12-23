@@ -25,7 +25,7 @@ El ciclo propuesto por puerto consiste en presurizar hasta alcanzar una presión
 
 - Definir por modelo los puertos obligatorios, qué conecta cada uno y el orden de presurización. Acordar cómo verificar la conexión y qué hacer si falta un puerto requerido.
 - Definir si la estabilización o la medición de un puerto ya aislado puede coincidir con el llenado del siguiente, o si se completa el ciclo de cada puerto antes de iniciar el siguiente.
-- Confirmar en qué etapa se verifica el rango inicial de 30 a 35 cmH₂O. Definir el tiempo máximo de llenado, el tiempo de estabilización, la ventana de medición y la caída admisible. Establecer cómo distinguir un rechazo por fuga de un ensayo inválido por conexión, fallo de sensor o problema del banco.
+- Para el ensayo experimental con `--probe`, validar por modelo la espera de 50 ms, las medias de 1 s y el inicio de la segunda ventana. Definir la caída admisible y cómo distinguir una fuga de una carga insuficiente o un problema del banco.
 - Comprobar la estanqueidad del banco con la válvula cerrada y el sensor del lado de la carga. Definir el rango, la resolución y la calibración requeridos.
 
 ## Supervisión y venteo del colector con P0 y V5

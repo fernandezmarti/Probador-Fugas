@@ -8,6 +8,8 @@ from uuid import uuid4
 from PyQt5.QtCore import QElapsedTimer, QObject, QTimer, pyqtSignal
 
 from .domain import Outcome, Scenario, Trial
+from .bench import Bench
+from .config import COMPARISON_PROBES
 from .inspection import Check, CheckList, CheckRecord, Response
 from .simulator import Sample, Simulator
 
@@ -24,6 +26,10 @@ class Session:
     sample: Optional[Sample] = None
 
     model: str = ""
+    comparison_s: float = 15.0
+    comparison: Optional[tuple[float, float, float]] = None
+    filename: str = ""
+    error: str = ""
 
     @property
     def current_check(self) -> Optional[Check]:
@@ -41,7 +47,7 @@ class Controller(QObject):
     session_changed = pyqtSignal()
     finished = pyqtSignal(object)
 
-    def __init__(self, simulator: Optional[Simulator] = None) -> None:
+    def __init__(self, simulator: Optional[Simulator] = None, *, bench: Optional[Bench] = None) -> None:
         super().__init__()
         self.session: Optional[Session] = None
         self.completed: list[Session] = []
@@ -52,18 +58,33 @@ class Controller(QObject):
         self._timer = QTimer(self)
         self._timer.setInterval(100)
         self._timer.timeout.connect(self._advance)
+        self.bench = bench
+        if bench is not None:
+            bench.sample.connect(self._bench_sample)
+            bench.finished.connect(self._bench_finished)
 
     @property
     def active(self) -> bool:
         return self.session is not None and self.session.outcome is None
 
     def start(self, scenario: Scenario, product: str = "", identifier: str = "",
-              checklist: Optional[CheckList] = None, *, model: str = "") -> bool:
+              checklist: Optional[CheckList] = None, *, model: str = "", comparison_s: float = 15) -> bool:
         if self.active:
             return False
-        self.session = Session(uuid4().hex, product, identifier, checklist, model=model)
+        if self.bench and (product != "probes" or model not in COMPARISON_PROBES
+                           or not 1.05 <= comparison_s < float("inf")):
+            return False
+        self.session = Session(uuid4().hex, product, identifier, checklist, model=model,
+                               comparison_s=comparison_s)
         self._trial = Trial()
         self._trial.start()
+        if self.bench:
+            session = self.session
+            session.filename = f"{model}_{datetime.now():%Y%m%d_%H%M%S}_{session.id[:8]}.csv"
+            self._bench_sample(Sample(0, "Iniciando", 0, 0, None))
+            self.session_changed.emit()
+            self.bench.start(COMPARISON_PROBES[model], comparison_s, session.filename)
+            return True
         self._scenario = scenario
         self._clock.start()
         self._timer.start()
@@ -86,9 +107,35 @@ class Controller(QObject):
         session = self.session
         if session is None or session.outcome is not None:
             return
+        if self.bench and session.automatic is None:
+            self.bench.cancel()
+            return
         if self._trial.cancel():
             session.automatic = Outcome.CANCELLED
         self._publish_result(session, Outcome.CANCELLED)
+
+    def _bench_sample(self, sample: Sample) -> None:
+        if self.active:
+            self.session.sample = sample
+            self.sample_changed.emit(sample)
+
+    def _bench_finished(self, comparison: Optional[tuple[float, float, float]],
+                        error: str, cancelled: bool) -> None:
+        session = self.session
+        if not self.active or session.automatic is not None:
+            return
+        if cancelled:
+            session.automatic = Outcome.CANCELLED
+        elif comparison is None:
+            session.error = error
+            session.automatic = Outcome.BENCH_ERROR
+        else:
+            session.comparison = comparison
+            session.automatic = Outcome.MEASURED
+            self._bench_sample(Sample(session.sample.elapsed_ms, "Medición completa",
+                                      session.sample.reading, 100, None))
+        self._trial.finish(session.automatic)
+        self._finish_if_ready(session)
 
     def _advance(self) -> None:
         session = self.session
@@ -104,10 +151,10 @@ class Controller(QObject):
 
     def _finish_if_ready(self, session: Session) -> None:
         automatic = session.automatic
-        if automatic is Outcome.ERROR:
+        if automatic in (Outcome.ERROR, Outcome.BENCH_ERROR, Outcome.CANCELLED):
             self._publish_result(session, automatic)
         elif automatic is not None and session.current_check is None:
-            self._publish_result(session, Outcome.FAILED if session.anomalies else automatic)
+            self._publish_result(session, Outcome.FAILED if session.anomalies and not self.bench else automatic)
         else:
             self.session_changed.emit()
 

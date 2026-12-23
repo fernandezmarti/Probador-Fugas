@@ -1,8 +1,8 @@
 # Probador de fugas
 
-Interfaz táctil en español para ensayos simulados de Sondas, Sensores y Equipos.
-La aplicación funciona localmente y la cabecera muestra **SIMULACIÓN** en todo
-el recorrido. Los resultados demo son ilustrativos y quedan en memoria.
+Interfaz táctil en español para Sondas, Sensores y Equipos. El arranque habitual
+usa **SIMULACIÓN**. El modo experimental **BANCO REAL** se selecciona al iniciar
+la aplicación en la Raspberry Pi y solo permite ensayar BA-A-SEMI y BA-006-SEMI.
 
 ## Escritorio
 
@@ -96,6 +96,32 @@ python -m leak_tester --fullscreen
 
 La ejecución en la Pi, la escala efectiva y la interacción táctil
 quedan pendientes de comprobar en el equipo.
+
+### Interfaz del banco experimental
+
+Con la instalación editable anterior, SPI0 habilitado y acceso a GPIO,
+instalar también los paquetes del sistema `python3-gpiozero` y `python3-spidev`.
+Desde la raíz del repositorio con el entorno activo, ejecutar
+
+```sh
+python3 -m leak_tester --bench --fullscreen
+```
+
+Abrir la interfaz no inicia el motor. Verificar la cabecera **BANCO REAL**.
+Elegir BA-A-SEMI (Fr8, 85 % PWM) o BA-006-SEMI (Fr6, 45 % PWM). En
+Preparación, ajustar el inicio de la segunda media desde el cierre de V1.
+Los botones permiten variar el valor en 1 s o 0,05 s. El valor inicial
+es 15 s y el mínimo 1,05 s. Se conserva al repetir el mismo ensayo.
+
+**Iniciar ensayo físico** ejecuta el modo `--probe` sin pedir confirmaciones
+en consola. El banco descrito no tiene P0 ni venteo común y este modo no
+tiene corte fijo por sobrepresión. La interfaz permite solicitar cancelación
+y espera el fin del proceso antes de admitir otro ensayo.
+
+La inspección visual sigue siendo demo e independiente de la medición.
+La pantalla final muestra ambas medias y la caída en cmH₂O, sin dictamen de
+aceptación. El CSV se guarda en `~/pruebas fugas/` con modelo, fecha, hora
+e identificador de sesión. El lote y las respuestas visuales quedan en memoria.
 
 ## Registrador de presión de banco
 
@@ -224,13 +250,14 @@ mantiene el escalón original.
 ### Ciclo automático experimental con P1
 
 El script acciona las salidas del [banco con P1](HARDWARE.md#banco-con-p1).
-La GUI sigue en simulación. En Raspberry Pi OS
+La GUI sin `--bench` sigue en simulación. En Raspberry Pi OS
 se necesita SPI0 habilitado, acceso a GPIO y SPI, y los paquetes de Python
 `gpiozero` y `spidev` (paquetes del sistema `python3-gpiozero` y `python3-spidev`).
 
 #### Sondas con referencia inicial de P1
 
-Elegir un solo comando y un CSV nuevo. **Arranque automático** sin pedir PWM.
+Elegir un solo comando y un CSV nuevo. El ciclo inicia automáticamente
+tras ingresar el tiempo de comparación y comprobar P1. El PWM depende de la sonda.
 
 ```sh
 python3 scripts/run_bench_v1.py --experimental --probe fr6 fr6.csv
@@ -241,7 +268,22 @@ Fr6 usa 45 % de PWM y Fr8 usa 85 %. El modo `RELATIVO_P1` calcula una sola
 media con las lecturas desde el encendido hasta antes de 100 ms. Desde
 los 100 ms exige tres muestras consecutivas estrictamente superiores a
 esa media más 40 cmH₂O. Una lectura igual o inferior reinicia la cuenta.
-Se apaga la bomba, se cierra V1 y se registra P1 durante 20 s.
+Se apaga la bomba, se cierra V1 y se registra P1 durante al menos 20 s.
+
+El tiempo ingresado indica el inicio de la segunda media, en segundos desde
+el cierre de V1. Enter selecciona 15 s. El mínimo es 1,05 s para evitar que
+las ventanas se superpongan. Se admite coma o punto decimal.
+
+- La primera media usa P1 desde 0,050 s hasta antes de 1,050 s.
+- La segunda usa un segundo desde el tiempo elegido. Si supera el intervalo
+  de registro habitual, el programa prolonga el registro hasta completarla.
+- La caída es la media inicial menos la final, en cmH₂O. Un resultado
+  negativo indica un aumento de presión.
+
+El CSV guarda el tiempo elegido en `comparison_s`. La última fila de registro
+del ciclo completo incluye `initial_mean_cmh2o`, `final_mean_cmh2o`,
+`drop_cmh2o`, `initial_samples` y `final_samples`. La consola muestra
+ambas medias y la diferencia. Queda pendiente definir la caída admisible.
 
 Este modo no aplica los umbrales fijos de 35 y 80 cmH₂O ni admite `--pauses`.
 No hay corte independiente por presión en este modo. Conserva los 8 s de

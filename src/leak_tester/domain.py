@@ -5,6 +5,8 @@ from typing import Optional
 
 
 class Outcome(Enum):
+    MEASURED = "Medición completa"
+    BENCH_ERROR = "Error del banco"
     PASSED = "Aprobado"
     FAILED = "Rechazado"
     CANCELLED = "Cancelado"

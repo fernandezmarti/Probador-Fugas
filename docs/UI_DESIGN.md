@@ -1,5 +1,14 @@
 # Leak Tester — Diseño de interfaz (UI/UX)
 
+## Variante experimental de banco
+
+El inicio explícito con `--bench` utiliza la cabecera **BANCO REAL · EXPERIMENTAL**
+y dos tarjetas de modelo. Preparación sustituye el escenario simulado por
+controles táctiles para el tiempo de comparación. El botón **Iniciar ensayo físico**
+activa el ciclo. La barra de estado muestra la etapa y P1 en vivo. La inspección
+es demo. Resultado separa la caída medida del estado visual e identifica el CSV.
+Las reglas de simulación siguientes describen el arranque predeterminado.
+
 Estado: propuesta inicial para implementar en simulación. Complementa AGENTS.md; no define protocolos físicos ni criterios de liberación.
 
 ## 1. Reglas generales

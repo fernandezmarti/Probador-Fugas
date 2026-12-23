@@ -1,12 +1,15 @@
 """Desktop and device entry point."""
 
 import argparse
+from pathlib import Path
+import sys
 from importlib.resources import files
 from typing import Optional, Sequence
 
 from PyQt5.QtWidgets import QApplication
 
 from .application import Controller
+from .bench import Bench
 from .ui.window import Window
 
 DEFAULT_WINDOW_SIZE = (1024, 600)
@@ -23,7 +26,8 @@ def parse_size(value: str) -> tuple[int, int]:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Probador de fugas en simulación.")
+    parser = argparse.ArgumentParser(description="Probador de fugas. Simulación por defecto.")
+    parser.add_argument("--bench", action="store_true", help="Banco físico experimental Fr6/Fr8 en Raspberry Pi")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--window", action="store_true", help="Abrir en ventana (predeterminado).")
     mode.add_argument("--fullscreen", action="store_true", help="Abrir en pantalla completa.")
@@ -31,10 +35,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         help="Tamaño de ventana (predeterminado: 1024x600).")
     args = parser.parse_args(argv)
 
+    bench = None
+    if args.bench:
+        script = Path(__file__).resolve().parents[2] / "scripts" / "gui_probe.py"
+        if not sys.platform.startswith("linux") or not script.is_file():
+            parser.error("El banco requiere Raspberry Pi OS y una instalación editable del repositorio.")
     app = QApplication(["leak_tester"])
+    if args.bench:
+        bench = Bench(script, Path.home() / "pruebas fugas")
     app.setStyle("Fusion")
     app.setStyleSheet(files("leak_tester").joinpath("theme.qss").read_text(encoding="utf-8"))
-    window = Window(Controller())
+    window = Window(Controller(bench=bench))
     window.resize(*args.size)
     if args.fullscreen:
         window.showFullScreen()

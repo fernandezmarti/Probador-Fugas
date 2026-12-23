@@ -1,4 +1,5 @@
 import csv
+import json
 from contextlib import nullcontext
 from io import StringIO
 from pathlib import Path
@@ -7,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts import identify_plant, record_pressure, run_bench_v1
+from scripts import gui_probe, identify_plant, record_pressure, run_bench_v1
 from scripts.bench_v1 import SimulatedFill, simulate
 from scripts.pressure_profiles import RelativeTarget
 
@@ -98,8 +99,11 @@ def test_requires_experimental_flag(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("cancel", [False, True])
-@pytest.mark.parametrize("step", ["auto", "pwm", "paused", "open", "controlled", "fr6", "fr8"])
-def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: bool, step: str) -> None:
+@pytest.mark.parametrize("step", ["auto", "pwm", "paused", "open", "controlled", "fr6", "fr8", "gui"])
+def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: bool, step: str, capsys) -> None:
+    gui = step == "gui"
+    if gui:
+        step = "fr8"
     state = {}
     clock = 0.0
     settings = ["32,5", "55", "2"] if step == "controlled" else []
@@ -108,6 +112,8 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
     pwm = probe or step in ("pwm", "paused", "open")
     percent = {"fr6": 45, "fr8": 85}.get(step, 62.5 if pwm else 100)
     samples = 0
+    if probe:
+        settings = ["" if step == "fr6" else "20,5"]
     if step == "open":
         settings = ["62,5", "160"]
     if bench and not probe:
@@ -190,8 +196,22 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
         options = ["--probe", step.upper()]
     monkeypatch.setattr(sys, "argv", ["run_bench_v1.py", "--experimental", *options, str(output)])
     flags = ["--controlled"] if step == "controlled" else []
-    result = (run_bench_v1.main() if bench else
-              identify_plant.main(["--experimental", str(output), *flags]))
+    if gui:
+        request = json.dumps({"probe": step, "seconds": 20.5, "output": str(output)})
+        monkeypatch.setattr(gui_probe, "sys", SimpleNamespace(stdin=StringIO(request), platform="linux"))
+        monkeypatch.setattr(sys, "stdin", StringIO(""))
+        monkeypatch.setattr(gui_probe.select, "select", lambda *args: ([], [], []))
+        try:
+            result = gui_probe.main()
+        except KeyboardInterrupt:
+            result = 130
+        messages = [json.loads(line[6:]) for line in capsys.readouterr().out.splitlines()
+                    if line.startswith("BENCH ")]
+        assert messages[0][0] == "sample"
+        assert (messages[-1][0] == "result") == (not cancel)
+    else:
+        result = (run_bench_v1.main() if bench else
+                  identify_plant.main(["--experimental", str(output), *flags]))
     with output.open(encoding="utf-8") as stream:
         for row in csv.DictReader(stream):
             assert float(row["pump_pwm_percent"]) == percent
@@ -213,7 +233,12 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
         commands = [r for r in rows if r["command"]]
         assert commands[-2]["stop_reason"] == "objetivo_relativo"
         assert commands[-1]["command"] == "cerrar_v1"
-        assert float(rows[-1]["since_close_s"]) >= 20
+        second = 15 if step == "fr6" else 20.5
+        assert float(rows[-1]["since_close_s"]) >= max(20, second + 1)
+        assert float(rows[-1]["comparison_s"]) == second
+        assert float(rows[-1]["drop_cmh2o"]) == 0
+        assert int(rows[-1]["initial_samples"]) == int(rows[-1]["final_samples"]) == 100
+        assert all(not r["drop_cmh2o"] for r in rows[:-1])
     if step == "controlled" and not cancel:
         with output.open(encoding="utf-8") as stream:
             fill = [r for r in csv.DictReader(stream) if r["phase"] == "llenado"]
@@ -225,6 +250,22 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
     assert not state[27]
     assert all(state[pin] == cancel for pin in (22, 23, 4, 17))
     assert ("interrumpido" if cancel else "registro") in output.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("raw", ["0", "1,049", "nan", "inf", "abc"])
+def test_invalid_comparison(monkeypatch: pytest.MonkeyPatch, raw: str) -> None:
+    monkeypatch.setattr("builtins.input", lambda _: raw)
+    with pytest.raises(ValueError):
+        run_bench_v1.prompt_comparison()
+
+
+def test_pressure_means_use_timestamps() -> None:
+    readings = [(0.049, 90), (0.05, 17), (1.049, 13), (1.05, 80),
+                (14.999, 70), (15, 11), (15.4, 12), (15.999, 13), (16, 60)]
+    rows = [("registro", 0, t, p) for t, p in readings]
+    assert run_bench_v1.pressure_means(rows, 15) == (15, 12, 2, 3)
+    with pytest.raises(RuntimeError, match="Faltan"):
+        run_bench_v1.pressure_means(rows, 17)
 
 
 @pytest.mark.parametrize("raw", ["", "abc", "nan", "inf", "-5", "0", "100,1"])

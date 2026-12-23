@@ -1,0 +1,119 @@
+import csv
+from io import StringIO
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from scripts import identify_plant as plant
+from scripts import run_bench_v1 as bench
+
+
+def test_unconfirmed_bench_exits_before_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "spidev", SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "gpiozero", SimpleNamespace(DigitalOutputDevice=None))
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: True))
+    monkeypatch.setattr("builtins.input", lambda prompt: "")
+    monkeypatch.setattr(bench, "reserve_spi", lambda: pytest.fail("SPI reservado"))
+    output = tmp_path / "step.csv"
+    assert plant.main(["--experimental", str(output)]) == 2
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("scenario", ["normal", "sobrepresion"])
+def test_step(tmp_path: Path, scenario: str) -> None:
+    path = tmp_path / "step.csv"
+    assert plant.main([str(path), "--simulate", scenario]) == 0
+    with path.open(encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    assert all(r["mode"] == "SIMULACION" for r in rows)
+    start = next(r for r in rows if r["event"] == "encender_bomba")
+    stop = next(r for r in rows if r["event"] == "apagar_bomba")
+    ms = int(stop["elapsed_ms"]) - int(start["elapsed_ms"])
+    fill = [float(r["pressure_cmh2o"]) for r in rows if r["event"] == "llenado"]
+    assert 35 < max(fill) < 110
+    if scenario == "normal":
+        assert ms == 3000 and stop["stop_reason"] == "tiempo"
+    else:
+        assert ms < 3000 and stop["stop_reason"] == "sobrepresion"
+        assert float(stop["pressure_cmh2o"]) >= 110
+    assert stop["pump_on"] == "False"
+    post = [r for r in rows if r["event"] == "registro"]
+    assert len(post) == 2001 and float(post[-1]["since_close_s"]) == 20
+    with pytest.raises(SystemExit):
+        plant.main([str(path), "--simulate", scenario])
+
+
+def test_passive_readings(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = 0.0
+    data = iter([0x2000, 0xA000, 0x0000, 0x3200])
+
+    def sleep(seconds: float) -> None:
+        nonlocal clock
+        clock += seconds
+
+    def read() -> bytes:
+        sleep(.001)
+        return next(data).to_bytes(2, "big")
+
+    monkeypatch.setattr(plant, "time", SimpleNamespace(monotonic=lambda: clock, sleep=sleep))
+    output = StringIO()
+    with pytest.raises(StopIteration):
+        plant.record(output, read)
+    rows = list(csv.DictReader(StringIO(output.getvalue())))
+    assert [float(r["elapsed_s"]) for r in rows] == pytest.approx([.001, .011, .021, .031])
+    assert rows[1]["status"] == "2"
+    assert rows[1]["pressure_cmh2o"] == rows[2]["pressure_cmh2o"] == ""
+    assert float(rows[3]["pressure_cmh2o"]) > 110
+
+
+@pytest.mark.parametrize("fault", [None, "pressure", "sensor"])
+def test_step_controller(monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
+    clock = 0.0
+    running = False
+    output = StringIO()
+
+    def sleep(seconds: float) -> None:
+        nonlocal clock
+        clock += seconds
+
+    def start() -> None:
+        nonlocal running
+        running = True
+
+    def stop() -> None:
+        nonlocal running
+        running = False
+
+    def reading(data):
+        if not running:
+            return 0, 8192, 0.0
+        if fault == "sensor":
+            return 2, 8192, None
+        return 0, 12000, 110.0 if fault else 70.0
+
+    monkeypatch.setattr(bench, "time", SimpleNamespace(monotonic=lambda: clock, sleep=sleep))
+    monkeypatch.setattr(bench, "decode_pressure", reading)
+    valve = SimpleNamespace(on=lambda: None, off=lambda: None)
+    args = (SimpleNamespace(on=start, off=stop), [valve]*4, lambda: [], output)
+    if fault:
+        with pytest.raises(RuntimeError):
+            bench.run_cycle(*args, identification=True)
+    else:
+        bench.run_cycle(*args, identification=True)
+    assert not running
+    rows = list(csv.DictReader(StringIO(output.getvalue())))
+    assert all(r["mode"] == "ESCALON_P1" and not r["median3_cmh2o"] for r in rows)
+    on = next(r for r in rows if r["command"] == "encender_bomba")
+    off = next(r for r in rows if r["command"] == "apagar_bomba" and r["stop_reason"])
+    assert float(on["elapsed_s"]) == pytest.approx(.020)
+    elapsed = float(off["elapsed_s"]) - float(on["elapsed_s"])
+    if fault:
+        assert elapsed == pytest.approx(0)
+        assert off["stop_reason"] == ("sobrepresion" if fault == "pressure" else "fallo")
+        assert rows[-1]["phase"] == "interrumpido"
+    else:
+        assert elapsed == pytest.approx(3)
+        assert off["stop_reason"] == "tiempo"
+        assert float(rows[-1]["since_close_s"]) >= 20

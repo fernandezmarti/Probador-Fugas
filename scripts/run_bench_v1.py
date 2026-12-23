@@ -23,6 +23,8 @@ SAMPLE_INTERVAL_S = 0.010
 OPENING_MIN_S = 0.020
 CONTROL_DELAY_S = 0.100
 PEAK_CMH2O = 60.0
+STEP_LIMIT_CMH2O = 110.0
+STEP_DURATION_S = 3.0
 RETRY_INTERVAL_S = 0.020
 
 
@@ -43,15 +45,19 @@ class Output(Protocol):
 
 def run_cycle(
     pump: Output, valves: Sequence[Output], read: Callable[[], Sequence[int]], file: TextIO,
-    *, opening_ms: float = 0, retry_stale: bool = False,
+    *, opening_ms: float = 0, retry_stale: bool = False, identification: bool = False,
 ) -> None:
     """Ejecutar una vez. El propietario de las salidas debe mantener su estado final."""
     writer = csv.writer(file)
     if not isfinite(opening_ms) or opening_ms < 0:
         raise ValueError("Tiempo de apertura inválido")
+    duration = STEP_DURATION_S if identification else 5.0
+    limit = STEP_LIMIT_CMH2O if identification else PEAK_CMH2O
+    mode = "ESCALON_P1" if identification else "CICLO_P1"
+    stop_reason = ""
     writer.writerow(("phase", "elapsed_s", "since_close_s", "pressure_cmh2o", "raw_pressure",
                      "status", "error", "median5_cmh2o", "command", "command_end_s",
-                     "median3_cmh2o", "since_pump_on_s"))
+                     "median3_cmh2o", "since_pump_on_s", "mode", "stop_reason"))
     file.flush()
     start = time.monotonic()
     closed = None
@@ -78,7 +84,11 @@ def run_cycle(
             else:
                 window.clear()
             since_pump = elapsed - (pump_started - start) if phase == "llenado" else None
-            writer.writerow((*row[:7], filtered, command, end, median3, since_pump))
+            reason = ""
+            if (command.startswith("apagar_bomba") and pump_started is not None
+                    and elapsed >= pump_started - start):
+                reason = stop_reason
+            writer.writerow((*row[:7], filtered, command, end, median3, since_pump, mode, reason))
 
     def order(name: str, action: Callable[[], None]) -> float:
         before = time.monotonic()
@@ -89,17 +99,17 @@ def run_cycle(
             rows.append(("orden", before - start, None, None, None, None, "", name, after - start, None))
         return after
 
-    watchdog = Timer(5.0, order, args=("apagar_bomba_timer", pump.off))
+    watchdog = Timer(duration, order, args=("apagar_bomba_timer", pump.off))
 
     def sample(phase: str) -> float:
-        nonlocal median3
+        nonlocal median3, stop_reason
         # Nunca esperar una nueva conversión con la bomba encendida.
         retries = 2 if retry_stale and phase in ("inicial", "apertura") else 0
         for attempt in range(retries + 1):
             status, raw, pressure = decode_pressure(read())
             now = time.monotonic()
             median3 = None
-            if (phase == "llenado" and pump_started is not None
+            if (not identification and phase == "llenado" and pump_started is not None
                     and now >= pump_started + CONTROL_DELAY_S
                     and pressure is not None and RAW_MIN <= raw <= RAW_MAX):
                 control.append(pressure)
@@ -112,7 +122,9 @@ def run_cycle(
             time.sleep(RETRY_INTERVAL_S)
         if pressure is None or not RAW_MIN <= raw <= RAW_MAX:
             raise RuntimeError("Lectura P1 inválida")
-        if pressure >= PEAK_CMH2O:
+        if pressure >= limit:
+            if closed is None:
+                stop_reason = "sobrepresion"
             raise RuntimeError("Sobrepresión en P1")
         return pressure
 
@@ -133,19 +145,22 @@ def run_cycle(
                 raise RuntimeError("Presión residual al abrir V1")
             if time.monotonic() >= ready:
                 break
-        deadline = time.monotonic() + 5.0
+        deadline = time.monotonic() + duration
         watchdog.start()
         if time.monotonic() >= deadline:
             raise TimeoutError("Tiempo agotado antes del arranque")
         pump_started = order("encender_bomba", pump.on)
         while True:
             tick = time.monotonic()
-            if tick >= deadline:
-                raise TimeoutError("Llenado agotado")
-            sample("llenado")
+            if tick < deadline:
+                sample("llenado")
             if time.monotonic() >= deadline:
+                if identification:
+                    stop_reason = "tiempo"
+                    break
                 raise TimeoutError("Llenado agotado")
-            if median3 is not None and median3 >= 35.0:
+            if not identification and median3 is not None and median3 >= 35.0:
+                stop_reason = "objetivo"
                 break
             wait_next(tick, deadline)
         order("apagar_bomba", pump.off)
@@ -162,6 +177,8 @@ def run_cycle(
         save_rows()
         file.flush()
     except BaseException as error:
+        if not stop_reason:
+            stop_reason = "cancelado" if isinstance(error, KeyboardInterrupt) else "fallo"
         # Intentar todas las salidas incluso si una de ellas falla.
         failures = []
         actions = [("apagar_bomba", pump.off)]
@@ -177,7 +194,7 @@ def run_cycle(
         if not writing:
             save_rows()
         writer.writerow(("interrumpido", time.monotonic() - start, "", "", "", "",
-                         f"{type(error).__name__}: {error}", "", "", "", "", ""))
+                         f"{type(error).__name__}: {error}", "", "", "", "", "", mode, stop_reason))
         file.flush()
         if failures:
             raise RuntimeError(f"Fallo de salidas: {failures}") from error
@@ -188,16 +205,23 @@ def interrupt(signum: int, frame: object) -> None:
     raise KeyboardInterrupt
 
 
-def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool) -> int:
+def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
+                     identification: bool = False) -> int:
     import spidev
     from gpiozero import DigitalOutputDevice
 
     if not sys.stdin.isatty():
         raise RuntimeError("Se requiere una terminal presencial")
     print("BANCO REAL. Sin P0 ni venteo. Una falla puede comunicar V1–V4.")
-    print("Objetivo diferido 100 ms. Umbral de fallo 60 cmH₂O. "
-          "El umbral supera el rango de trabajo informado de 30–40 cmH₂O.")
-    if input("Con alimentación de actuadores cortada, prepará con P + Enter: ").strip().upper() != "P":
+    if identification:
+        print("IDENTIFICACIÓN EN BANCO. Sin paciente. Pulso de hasta 3 s sin objetivo de presión. "
+              "Fallo por P1 ≥ 110 cmH₂O. P1 no supervisa la bomba si V1 queda cerrada.")
+    else:
+        print("Objetivo diferido 100 ms. Umbral de fallo 60 cmH₂O.")
+    print("P confirma alimentación de actuadores cortada, protección independiente "
+          "y respuesta ante fallos verificadas.")
+    if input("P + Enter para confirmar y preparar. Enter para cancelar: ").strip().upper() != "P":
+        print("Preparación cancelada antes de reservar GPIO.")
         return 2
     with ExitStack() as stack:
         stack.enter_context(reserve_spi())
@@ -228,7 +252,8 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool) -> int:
             if input("Con el banco verificado y alimentado, iniciá con I + Enter: ").strip().upper() != "I":
                 return 2
             print("Ciclo en curso. Ctrl+C solicita cancelación.", flush=True)
-            run_cycle(pump, valves, read, file, opening_ms=opening_ms, retry_stale=retry_stale)
+            run_cycle(pump, valves, read, file, opening_ms=opening_ms, retry_stale=retry_stale,
+                      identification=identification)
             print(f"Registro completo: {output}. La carga puede seguir presurizada.")
         except BaseException as error:
             print(f"Ciclo interrumpido: {type(error).__name__} {error}", file=sys.stderr)

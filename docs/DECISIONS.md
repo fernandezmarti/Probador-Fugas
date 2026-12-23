@@ -51,3 +51,13 @@ análisis. Los controles previos y el umbral de fallo de 60 cmH₂O usan P1
 instantánea. La espera afecta únicamente al objetivo de llenado.
 El temporizador de cinco segundos se arma antes de ordenar el
 encendido. Los tiempos de las órdenes GPIO no confirman el movimiento físico.
+
+La identificación de planta dispone de una entrada independiente en
+`scripts/identify_plant.py`. En modo experimental reutiliza el controlador
+de banco, su bloqueo de SPI, el registro de eventos y la respuesta a fallos.
+Durante el pulso de identificación, la mediana no regula el llenado.
+Se registran el modo y la causa de apagado para distinguir el escalón
+de un ciclo por objetivo. La GUI permanece en simulación.
+
+Los dos ciclos físicos comparten las confirmaciones P, I y C. La verificación
+del banco queda en el paso P. El escalón no agrega una pregunta separada.

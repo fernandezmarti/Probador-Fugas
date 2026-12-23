@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts import record_pressure, run_bench_v1
+from scripts import identify_plant, record_pressure, run_bench_v1
 from scripts.bench_v1 import SimulatedFill, simulate
 
 
@@ -83,7 +83,8 @@ def test_requires_experimental_flag(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("cancel", [False, True])
-def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: bool) -> None:
+@pytest.mark.parametrize("step", [False, True])
+def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: bool, step: bool) -> None:
     state = {}
     clock = 0.0
     answers = iter(["p", "i", "c"] if cancel else ["P", "I", "C"])
@@ -124,7 +125,8 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
     monkeypatch.setattr("builtins.input", answer)
     output = tmp_path / "cycle.csv"
     monkeypatch.setattr(sys, "argv", ["run_bench_v1.py", "--experimental", str(output)])
-    assert run_bench_v1.main() == (130 if cancel else 0)
+    result = identify_plant.main(["--experimental", str(output)]) if step else run_bench_v1.main()
+    assert result == (130 if cancel else 0)
     assert ("interrumpido" if cancel else "registro") in output.read_text(encoding="utf-8")
 
 

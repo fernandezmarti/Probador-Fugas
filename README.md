@@ -142,12 +142,63 @@ El CSV nuevo incluye los eventos y
 2001 muestras ficticias desde el cierre hasta los 20 s inclusive, cada 10 ms
 de reloj virtual. No accede a GPIO ni SPI y no requiere P0 ni V5.
 
+### Identificación de planta
+
+`scripts/identify_plant.py` ofrece tres modos excluyentes. Solo
+`--experimental` acciona GPIO. En simulación genera una
+curva ficticia con 20 ms desde V1 hasta la bomba, un pulso de hasta 3 s
+sin control por objetivo, corte virtual a partir de 110 cmH₂O y 20 s
+de registro posterior. El CSV identifica la causa en `stop_reason`.
+La curva sirve para probar la lógica y no caracteriza la sonda.
+
+```sh
+python3 scripts/identify_plant.py --simulate normal escalon.csv
+python3 scripts/identify_plant.py --simulate sobrepresion pico.csv
+python3 -m pytest -q tests/test_identify_plant.py
+```
+
+En Raspberry Pi con SPI0/CE0 y `spidev`, el modo de lectura pasiva registra
+P1 cada 10 ms nominales en un archivo nuevo hasta Ctrl+C. Conserva los
+conteos y el estado del sensor. No mide el instante de encendido ni aplica
+cortes físicos por tiempo o presión.
+
+```sh
+python3 scripts/identify_plant.py --passive p1-pasivo.csv
+```
+
 ## Ensayos experimentales supervisados
 
-Esta categoría incluye el registro pasivo de P1 y la evaluación del ciclo de
-V1 en el banco. Los CSV experimentales se usan para estudiar el comportamiento
+Esta categoría incluye el registro pasivo de P1, el ciclo con V1 y la
+identificación de planta. No requiere un protocolo de producción.
+Los CSV experimentales se usan para estudiar el comportamiento
 del montaje. No acreditan la conformidad de un producto. La simulación con
 reloj virtual genera datos ficticios y se mantiene separada.
+
+### Escalón físico de identificación
+
+El modo `--experimental` de `scripts/identify_plant.py` usa las conexiones,
+dependencias y confirmaciones del ciclo con P1. Exclusivo para banco sin
+paciente. Ambos modos físicos usan la misma secuencia de preparación,
+inicio y cierre (`P`, `I`, `C`). La verificación de la protección se
+confirma en la preparación. El banco descrito en
+[HARDWARE.md](HARDWARE.md#banco-supervisado-con-p1) aún no cuenta con esa
+protección. La confirmación es manual y no verifica el circuito.
+
+La identificación conserva las comprobaciones de presión residual previas
+al arranque. Espera al menos 20 ms desde la orden de abrir V1. Aplica un
+único pulso de bomba de hasta 3 s nominales, sin corte por objetivo ni filtro
+de control. El umbral de fallo sobre P1 instantánea es 110 cmH₂O. No es una
+presión objetivo ni garantiza un máximo físico. Se registra P1 cada 10 ms
+nominales. Al terminar por tiempo se ordena apagar la bomba, cerrar V1
+y registrar 20 s más. Un fallo o cancelación interrumpe la medición, intenta
+apagar la bomba y abrir V1–V4, y guarda el registro parcial.
+
+El CSV físico identifica el modo en `mode` (`ESCALON_P1` o `CICLO_P1`).
+Usar las marcas de las órdenes de encendido y apagado para calcular la
+duración observada. `stop_reason` indica la causa del corte de la bomba.
+Comprobar también la última fila por si ocurrió un fallo posterior.
+En el escalón `median3_cmh2o` queda vacía. La presión instantánea y los
+conteos crudos se conservan.
 
 ### Ciclo automático experimental con P1
 
@@ -169,7 +220,9 @@ python3 scripts/run_bench_v1.py --experimental ensayo01.csv
 
 Las confirmaciones aceptan mayúsculas y minúsculas. Pulsar Enter después de cada letra.
 
-1. Con la alimentación de actuadores cortada, escribir `P` para preparar. El script
+1. Con `P` se confirma que la alimentación de actuadores está cortada y que
+   se verificaron la protección independiente y la respuesta ante fallos.
+   Si falta una comprobación, Enter cancela antes de reservar GPIO. Al confirmar, el script
    reserva SPI0/CE0, configura las salidas inactivas y lee P1. Usar un CSV nuevo.
 2. Verificar P1, el estado de las ramas y el corte independiente. Solo con el
    banco listo y alimentado, escribir `I` para iniciar. Se ejecuta un único ciclo.

@@ -34,7 +34,7 @@ Desarrollar un dispositivo de prueba de fugas para sondas, sensores y equipos. E
 ## Ensayos experimentales supervisados
 - Esta categoría reúne las pruebas de desarrollo del banco realizadas bajo supervisión presencial, incluidos los registros de P1 y la evaluación del ciclo con V1. No se exigen requisitos de seguridad adicionales para clasificar un ensayo como experimental.
 - Los ensayos se documentan por separado de la GUI simulada y de los protocolos de producción. Sus resultados no autorizan la liberación de productos ni el uso clínico.
-- No es necesario tener considerasiones de seguridad adicionales para controlar actuadores en ensayos supervisados.
+- Los ensayos supervisados no requieren el protocolo de producción. Para los ciclos físicos, integrar la verificación del banco en la preparación con P, sin pedir una confirmación adicional por modalidad. Mantener los límites del ensayo y la respuesta ante fallos.
 
 ## Seguridad y límites
 - Nunca inventar presiones reales, tiempos de aceptación, mapeos de pines o combinaciones de válvulas. Los valores demo son exclusivamente ilustrativos y no se reutilizan para hardware.

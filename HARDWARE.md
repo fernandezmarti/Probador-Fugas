@@ -113,10 +113,19 @@ el operador. Falta distinguir un pico de una presión retenida y determinar
 dónde se midieron los 60 cmH₂O con V1 cerrada. No usar esos tiempos como
 consigna ni los 60 cmH₂O como límite físico.
 
-Para las sondas informó una presión de trabajo de 30–40 cmH₂O y deformación
-a 180–200 cmH₂O. Queda por confirmar por modelo la presión transitoria admisible
-y su duración, en particular porque el umbral de fallo de 60 cmH₂O supera
-el extremo superior del rango de trabajo.
+El operador aclaró que 30–40 cmH₂O corresponde al uso por comodidad del
+paciente. Informó funcionamiento de la sonda a 110 cmH₂O y deformación
+a 180–200 cmH₂O. Son observaciones del operador. Queda por validar la presión
+transitoria admisible y su duración para cada modelo y para el banco completo.
+
+El ensayo de identificación sin paciente usa un pulso nominal de hasta 3 s
+y un umbral de fallo de 110 cmH₂O en P1. El ciclo habitual conserva su
+umbral de 60 cmH₂O. Ambos dependen del muestreo y del tiempo de respuesta
+de los actuadores. Falta validar la protección independiente y el estado
+ante fallos antes de la prueba física.
+
+La confirmación de preparación con `P` es común a los dos ciclos físicos.
+El registro pasivo y la simulación no solicitan confirmaciones de actuadores.
 
 ## Propuesta de supervisión y venteo del colector
 

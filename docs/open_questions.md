@@ -5,7 +5,7 @@ registran en [HARDWARE.md](../HARDWARE.md).
 
 - Pantalla confirmada de 1024 × 600.
 - Los tres perfiles comparten un protocolo ilustrativo. Las lecturas simuladas se muestran en cmH₂O.
-- Preparación ofrece escenarios deterministas y un campo opcional de lote que se puede completar con un lector en modo teclado. El resultado actual vive en memoria. Historial y Configuración quedan pendientes.
+- Preparación ofrece escenarios deterministas y lectura opcional del Data Matrix por ensayo. Falta verificar los paréntesis y el Enter con el lector real y definir el formato de escritura NFC. El resultado actual vive en memoria. Historial y Configuración quedan pendientes.
 - En destino falta verificar versión, arquitectura y escala de Raspberry Pi OS, disponibilidad de PyQt5 y funcionamiento offline en pantalla táctil.
 - Quedan por definir tipos de válvula, integración de los sensores, unidades y secuencias por modelo.
 - Confirmar el canal del TBD62083APG conectado al motor BCM 27 y definir el canal y GPIO del futuro venteo común (V5 en el esquema, también mencionado como V0).

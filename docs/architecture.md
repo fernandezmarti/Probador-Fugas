@@ -20,8 +20,12 @@ o una cancelación finalizan la sesión y conservan las respuestas parciales.
 El JSON empaquetado se regenera desde la fuente Markdown y se valida
 antes de habilitar el inicio. Los resultados automáticos y visuales se
 conservan en memoria con el identificador de sesión y la versión de la lista.
-El lote opcional se captura en Preparación como texto de un lector en modo
-teclado y se copia a la sesión al iniciar el ensayo.
+Preparación recibe el Data Matrix en modo teclado y lo valida con Enter.
+El escaneo es opcional y vale para una sola prueba. Session.data_matrix.fields
+conserva los pares en orden como texto durante el ensayo. La futura escritura
+NFC deberá llamar a Session.release_scan() al confirmarse. Por ahora, al cerrar
+el ensayo se descarta la lectura antes de agregarlo al historial, también si
+se cancela o falla. Solo el lote sigue visible hasta salir del resultado.
 El escritorio usa mediciones, etapas y controles de demostración por defecto.
 
 El controlador admite recibir un simulador por constructor para probar el

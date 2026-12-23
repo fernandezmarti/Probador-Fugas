@@ -9,6 +9,7 @@ from PyQt5.QtWidgets import (
 )
 
 from ..application import Controller
+from ..data_matrix import DataMatrix
 from ..config import COMPARISON_PROBES, MODELS_BY_PRODUCT, PROFILES, Product, PROTOCOL_NAME, UNIT
 from ..domain import Outcome, Scenario
 from ..inspection import CheckList, load_check_list
@@ -155,16 +156,17 @@ class Window(QMainWindow):
         self.preparation_status = label("", "muted")
         layout.addWidget(self.preparation_status)
         self.identifier = QLineEdit()
-        self.identifier.setAccessibleName("Lote opcional")
-        self.identifier.setPlaceholderText("Escaneá el código de barras del lote (opcional)")
-        self.identifier.returnPressed.connect(self.identifier.selectAll)
+        self.identifier.setAccessibleName("Data Matrix opcional")
+        self.identifier.setEchoMode(QLineEdit.NoEcho)
+        self.identifier.textEdited.connect(self._invalidate_scan)
+        self.identifier.returnPressed.connect(self._read_scan)
         layout.addLayout(row(self.identifier, button("Borrar lote", self._clear_id)))
         layout.addStretch()
         self.start_button = button("Iniciar ensayo", self._start, "primary")
         self.preparation_back = button("Volver al inicio", self._back_from_preparation)
         layout.addLayout(row(self.preparation_back, self.start_button))
         self.scenario.activated.connect(lambda _: self.identifier.setFocus())
-        self._update_preparation()
+        self._clear_id()
 
     def _build_running(self) -> None:
         self.running, layout = self._page("")
@@ -196,6 +198,7 @@ class Window(QMainWindow):
         layout.addStretch()
         self.outcome = label("", "reading")
         self.details = label("", "muted")
+        self.details.setTextFormat(Qt.PlainText)
         self.result_summary = label("")
         layout.addWidget(self.outcome)
         layout.addWidget(self.details)
@@ -276,13 +279,14 @@ class Window(QMainWindow):
         self._repeat()
 
     def _repeat(self) -> None:
-        self.identifier.clear()
+        self.details.clear()
+        self._clear_id()
         self.system_status.setText("Sistema listo")
-        self._update_preparation()
         self.stack.setCurrentWidget(self.preparation)
         self.identifier.setFocus()
 
     def _back_from_preparation(self) -> None:
+        self._clear_id()
         self.mode_badge.setVisible(self.controller.bench is None)
         if self._model:
             self.stack.setCurrentWidget(self.model_menus[self._product.key])
@@ -290,13 +294,38 @@ class Window(QMainWindow):
             self._go_home()
 
     def _go_home(self) -> None:
+        self.details.clear()
         self.mode_badge.setVisible(self.controller.bench is None)
         self.system_status.setText("Sistema listo")
         self.stack.setCurrentWidget(self.home)
 
     def _clear_id(self) -> None:
         self.identifier.clear()
+        self._invalidate_scan()
         self.identifier.setFocus()
+
+    def _invalidate_scan(self) -> None:
+        self._scan = None
+        self.start_button.setEnabled(False)
+        self.identifier.setPlaceholderText("Data Matrix opcional · Escaneá para cargar el lote")
+        if not self.identifier.text():
+            self._update_preparation()
+
+    def _read_scan(self) -> None:
+        text = self.identifier.text()
+        if not text:
+            return
+        self.identifier.clear()
+        try:
+            self._scan = DataMatrix.parse(text)
+        except ValueError as error:
+            self._scan = None
+            self.identifier.setPlaceholderText(str(error))
+            self.start_button.setEnabled(False)
+            return
+        else:
+            self.identifier.setPlaceholderText(f"Lote: {self._scan.lot}")
+        self._update_preparation()
 
     def _update_preparation(self) -> None:
         product = self._product.key
@@ -313,7 +342,8 @@ class Window(QMainWindow):
         self.model_label.setText(f"Modelo · {self._model}" + (f" · {probe.upper()}" if self.physical else ""))
         self.model_label.setVisible(bool(self._model))
         self.preparation_back.setText("Volver a modelos" if self._model else "Volver al inicio")
-        self.start_button.setEnabled(error is None and (product not in self.model_menus or bool(self._model)))
+        self.start_button.setEnabled(error is None
+                                     and (product not in self.model_menus or bool(self._model)))
         if error:
             self.preparation_status.setText(f"Inspección visual · {error}")
         elif checklist:
@@ -327,9 +357,12 @@ class Window(QMainWindow):
             return
         self.inspection_slide.reset()
         self._displayed_check = None
-        self.controller.start(self.scenario.currentData(), product, self.identifier.text().strip(),
-                              self._checklists.get((product, self._model)), model=self._model,
-                              comparison_s=self.seconds.value() if self.physical else 15)
+        lot = self._scan.lot if self._scan else "sin asignar"
+        if self.controller.start(self.scenario.currentData(), product, self._scan,
+                                 self._checklists.get((product, self._model)), model=self._model,
+                                 comparison_s=self.seconds.value() if self.physical else 15):
+            self.details.setText(f"{self._model or self._product.name} · Lote: {lot}")
+            self._clear_id()
 
     def _show_sample(self, sample: Sample) -> None:
         source = "P1" if self.physical else "Medición simulada"
@@ -368,9 +401,6 @@ class Window(QMainWindow):
         session = self.controller.session
         self.system_status.setText("Ensayo finalizado")
         self.outcome.setText(f"{outcome.value} · demo")
-        name = next((profile.name for profile in PROFILES if profile.key == session.product), session.product)
-        identifier = session.identifier or "sin asignar"
-        self.details.setText(f"{session.model or name} · Lote: {identifier}")
         visual = "No aplicable"
         if session.checklist:
             if session.current_check is not None:

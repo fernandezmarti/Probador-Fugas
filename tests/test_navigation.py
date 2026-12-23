@@ -12,7 +12,7 @@ from PyQt5.QtWidgets import QApplication, QComboBox, QPushButton
 
 from leak_tester.app import DEFAULT_WINDOW_SIZE
 from leak_tester.application import Controller
-from leak_tester.config import EQUIPMENT_MODELS, PROBE_MODELS, PRODUCTS, TOTAL_MS
+from leak_tester.config import EQUIPMENT_MODELS, PROBE_MODELS, PRODUCTS, PROFILES, TOTAL_MS
 from leak_tester.domain import Outcome, Scenario
 from leak_tester.inspection import Response
 from leak_tester.ui.widgets import AssetImage, ProductCard
@@ -44,7 +44,7 @@ def window(qtbot):
     return window
 
 
-def start(qtbot, window, product, scenario=Scenario.PASS, model=None, barcode=""):
+def start(qtbot, window, product, scenario=Scenario.PASS, model=None, barcode="(10)Demo"):
     card = next(card for card in window.home.findChildren(ProductCard) if card.accessibleName() == product)
     qtbot.mouseClick(card, Qt.LeftButton)
     menu = window.stack.currentWidget()
@@ -61,12 +61,44 @@ def start(qtbot, window, product, scenario=Scenario.PASS, model=None, barcode=""
     window.scenario.setCurrentIndex(window.scenario.findData(scenario))
     if barcode:
         assert window.identifier.hasFocus()
+        assert window.start_button.isEnabled()
         qtbot.keyClicks(window.identifier, barcode)
+        assert window.identifier.displayText() == ""
         qtbot.keyClick(window.identifier, Qt.Key_Return)
         assert window.controller.session is None
     click(qtbot, window.preparation, "Iniciar ensayo")
     assert window.stack.currentWidget() is window.running
     assert not window.controller.start(Scenario.ERROR)
+
+
+def test_scan_replacement(qtbot, window):
+    window._prepare(PROFILES[0], PROBE_MODELS[0])
+    for code in ("(10)001(21)ABC", "(21)ABC", "(10)", "(10)1(10)2", "001", "(10)001"):
+        qtbot.keyClicks(window.identifier, code)
+        assert not window.start_button.isEnabled()
+        qtbot.keyClick(window.identifier, Qt.Key_Return)
+        assert window.start_button.isEnabled() == code.startswith("(10)001")
+        if window.start_button.isEnabled():
+            assert window.identifier.placeholderText() == "Lote: 001"
+    click(qtbot, window.preparation, "Borrar lote")
+    assert window.start_button.isEnabled()
+
+
+def test_optional_scan_and_release(qtbot, window):
+    start(qtbot, window, "Equipos", barcode="(10)007(21)abc")
+    session = window.controller.session
+    assert session.data_matrix.lot == "007"
+    session.release_scan()
+    assert session.data_matrix is None
+    assert window.controller.active
+    advance(window, TOTAL_MS)
+    assert "007" in window.details.text()
+    click(qtbot, window.result, "Nuevo ensayo")
+    click(qtbot, window.preparation, "Iniciar ensayo")
+    assert window.controller.session.data_matrix is None
+    advance(window, TOTAL_MS)
+    assert "sin asignar" in window.details.text()
+    assert all(item.data_matrix is None for item in window.controller.completed)
 
 
 def advance(window, elapsed):
@@ -76,17 +108,23 @@ def advance(window, elapsed):
 
 @pytest.mark.parametrize("product", PRODUCTS)
 def test_cancel_and_navigation(qtbot, window, product):
-    start(qtbot, window, product, barcode="0001-A")
+    start(qtbot, window, product, barcode="(01)001(10)0001-A(21)ABC(21)DEF")
+    matrix = window.controller.session.data_matrix
+    assert window._scan is None
     with qtbot.waitSignal(window.controller.finished, timeout=500) as result:
         click(qtbot, window.running, "Cancelar ensayo")
     assert result.args == [Outcome.CANCELLED]
     assert window.stack.currentWidget() is window.result
-    assert window.controller.session.identifier == "0001-A"
+    assert window.controller.completed[-1].data_matrix is None
+    assert matrix.lot == "0001-A"
+    assert matrix.fields == (("01", "001"), ("10", "0001-A"), ("21", "ABC"), ("21", "DEF"))
+    assert "ABC" not in window.details.text()
     assert "0001-A" in window.details.text()
     click(qtbot, window.result, "Nuevo ensayo")
     assert window.stack.currentWidget() is window.preparation
     assert window.product_label.text() == product
     assert window.identifier.text() == ""
+    assert window.start_button.isEnabled()
     menu = window.model_menus.get(window.controller.session.product)
     if menu is not None:
         click(qtbot, window.preparation, "Volver a modelos")
@@ -249,6 +287,8 @@ def test_invalid_configuration_blocks_only_its_product(qtbot, monkeypatch):
     sensor_card = next(card for card in window.home.findChildren(ProductCard)
                        if card.accessibleName() == PRODUCTS[1])
     qtbot.mouseClick(sensor_card, Qt.LeftButton)
+    qtbot.keyClicks(window.identifier, "(10)Demo")
+    qtbot.keyClick(window.identifier, Qt.Key_Return)
     assert window.start_button.isEnabled()
 
 

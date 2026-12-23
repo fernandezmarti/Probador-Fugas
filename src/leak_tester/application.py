@@ -8,6 +8,7 @@ from uuid import uuid4
 from PyQt5.QtCore import QElapsedTimer, QObject, QTimer, pyqtSignal
 
 from .domain import Outcome, Scenario, Trial
+from .data_matrix import DataMatrix
 from .bench import Bench
 from .config import COMPARISON_PROBES
 from .inspection import Check, CheckList, CheckRecord, Response
@@ -19,7 +20,7 @@ from .simulator import Sample, Simulator
 class Session:
     id: str
     product: str
-    identifier: str
+    data_matrix: Optional[DataMatrix]
     checklist: Optional[CheckList]
     records: list[CheckRecord] = field(default_factory=list)
     automatic: Optional[Outcome] = None
@@ -33,6 +34,10 @@ class Session:
     filename: str = ""
     error: str = ""
     leak_observed: Optional[bool] = None
+
+    def release_scan(self) -> None:
+        """Descartar la lectura tras confirmar NFC o al cerrar el ensayo."""
+        self.data_matrix = None
 
     @property
     def current_check(self) -> Optional[Check]:
@@ -98,14 +103,14 @@ class Controller(QObject):
         writer.deleteLater()
         self.observation_finished.emit(writer.error)
 
-    def start(self, scenario: Scenario, product: str = "", identifier: str = "",
+    def start(self, scenario: Scenario, product: str = "", data_matrix: Optional[DataMatrix] = None,
               checklist: Optional[CheckList] = None, *, model: str = "", comparison_s: float = 15) -> bool:
         if self.active or self.saving_observation:
             return False
         physical = self.uses_bench(product, model)
         if physical and not 1.05 <= comparison_s < float("inf"):
             return False
-        self.session = Session(uuid4().hex, product, identifier, checklist, model=model,
+        self.session = Session(uuid4().hex, product, data_matrix, checklist, model=model,
                                comparison_s=comparison_s, physical=physical)
         self._trial = Trial()
         self._trial.start()
@@ -192,5 +197,6 @@ class Controller(QObject):
     def _publish_result(self, session: Session, outcome: Outcome) -> None:
         self._timer.stop()
         session.outcome = outcome
+        session.release_scan()
         self.completed.append(session)
         self.finished.emit(outcome)

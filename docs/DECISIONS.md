@@ -127,3 +127,13 @@ Se incorpora BA-012-SEMI al banco con PWM del 75 % e incremento de inflado
 de 35 cmH₂O según los parámetros indicados por el operador. Cada perfil
 agrupa el PWM y el incremento. Se conservan la media inicial de 100 ms y
 las tres muestras consecutivas. La validación física de Fr12 queda pendiente.
+
+## 2026-12-23 · Data Matrix por ensayo
+
+Guardar solo el lote descartaba datos necesarios para la futura escritura NFC.
+Se conserva una secuencia de pares de texto para mantener ceros, orden y campos
+repetidos. Se exige un único (10) para que el lote mostrado sea inequívoco.
+El escaneo es opcional. Cada ensayo comienza sin lectura heredada.
+Para evitar acumular datos en jornadas largas, descartar los campos al confirmar
+la futura escritura NFC. Mientras esté pendiente esa integración, liberarlos al
+finalizar, cancelar o fallar el ensayo, antes de incorporarlo al historial.

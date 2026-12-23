@@ -23,11 +23,14 @@ dependencias, la GUI funciona sin conexión.
 ## Ensayos demo
 
 Elegí una familia y, en Preparación, el escenario **Aprobado**,
-**Rechazado** o **Error**. Para cargar el lote, escaneá el código en Preparación
-con un lector configurado como teclado (HID). Si el lector envía Enter al final,
-el código queda seleccionado para poder reemplazarlo con otro escaneo.
-Para corregirlo también podés tocar **Borrar lote** y volver a escanear.
-El campo es opcional y el ensayo comienza al tocar **Iniciar ensayo**. Para ver
+**Rechazado** o **Error**. El escaneo es opcional en simulación y banco. Para asociar
+un lote a una prueba, escaneá el Data Matrix en Preparación con un lector en modo teclado (HID)
+configurado para enviar los paréntesis y un Enter final. En simulación podés
+escribir `(01)00123(10)L007(21)009` y pulsar Enter. Solo verás el lote L007.
+Se exige un único campo (10) y todos los valores deben tener contenido.
+Si hay un error, volvé a escanear o tocá **Borrar lote** para continuar sin código.
+Cada prueba empieza sin datos de la anterior.
+El ensayo comienza al tocar **Iniciar ensayo**. Para ver
 el resultado **Cancelado**, iniciá cualquier escenario y tocá **Cancelar ensayo**. Las mediciones simuladas se muestran en cmH₂O. Historial y
 Configuración aparecen como funciones pendientes.
 
@@ -125,7 +128,7 @@ y espera el fin del proceso antes de admitir otro ensayo.
 La inspección visual sigue siendo demo e independiente de la medición.
 La pantalla final muestra ambas medias y la caída en cmH₂O, sin dictamen de
 aceptación. El CSV se guarda en `~/pruebas fugas/` con modelo, fecha, hora
-e identificador de sesión. El lote y las respuestas visuales quedan en memoria.
+e identificador de sesión. El lote solo se muestra hasta salir del resultado. Las respuestas visuales quedan en memoria.
 
 Tras una medición física completa, responder **¿Fugó?** según la observación
 del operador. La respuesta se guarda en la columna `leak_observed` de la

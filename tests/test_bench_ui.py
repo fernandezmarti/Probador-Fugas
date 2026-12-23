@@ -69,7 +69,7 @@ def test_measurement(qtbot, physical, model, probe):
     assert window.seconds.value() == 15
     window.seconds.stepDown()
     assert (window.width(), window.height()) == (1024, 600)
-    qtbot.mouseClick(window.start_button, Qt.LeftButton)
+    scan_and_start(qtbot, window)
     session = window.controller.session
     qtbot.waitUntil(lambda: session.automatic is not None, timeout=5000)
     assert session.automatic == Outcome.MEASURED, session.error
@@ -119,7 +119,7 @@ def test_fr12_without_bench_is_simulated(qtbot, physical):
     choose(qtbot, window.model_menus["probes"], "BA-012-SEMI")
     assert window.mode_badge.text() == "SIMULACIÓN"
     assert window.scenario.isVisible() and not window.seconds.isVisible()
-    qtbot.mouseClick(window.start_button, Qt.LeftButton)
+    scan_and_start(qtbot, window)
     assert not window.controller.session.physical
     window.controller.cancel()
     assert not window.pressures.isVisible()
@@ -134,7 +134,7 @@ def test_other_families_remain_simulated(qtbot, physical, family):
     if family == "Equipos":
         choose(qtbot, window.model_menus["equipment"], "Gr/GrH")
     assert window.scenario.isVisible() and not window.seconds.isVisible()
-    qtbot.mouseClick(window.start_button, Qt.LeftButton)
+    scan_and_start(qtbot, window)
     assert window.controller._timer.isActive()
     window.controller.cancel()
     assert window.controller.session.outcome is Outcome.CANCELLED
@@ -148,7 +148,7 @@ def test_bench_interruption(qtbot, physical, cancel):
         if cancel else "sys.exit('Error P1')\n"), encoding="utf-8")
     choose(qtbot, window.home, "Sondas")
     choose(qtbot, window.model_menus["probes"], "BA-A-SEMI")
-    qtbot.mouseClick(window.start_button, Qt.LeftButton)
+    scan_and_start(qtbot, window)
     if cancel:
         qtbot.waitUntil(lambda: "Inflado" in window.metrics.text(), timeout=5000)
         window.controller.cancel()
@@ -171,3 +171,10 @@ def test_reject_invalid_or_labeled_csv(tmp_path, last):
         save_observation(path, True)
     assert path.read_bytes() == original
     assert list(tmp_path.iterdir()) == [path]
+
+
+def scan_and_start(qtbot, window):
+    assert window.start_button.isEnabled()
+    qtbot.keyClicks(window.identifier, "(10)001")
+    qtbot.keyClick(window.identifier, Qt.Key_Return)
+    qtbot.mouseClick(window.start_button, Qt.LeftButton)

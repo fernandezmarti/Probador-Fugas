@@ -46,7 +46,7 @@ de 20 ms tras abrir V1 y se cuenta desde el encendido cada 10 ms nominales.
 El fallo instantáneo a 80 cmH₂O tiene prioridad. Las medianas son diagnósticas.
 Para sensores y equipos queda pendiente comparar una, dos y tres muestras
 con registros propios y definir objetivo y límite antes de habilitar el perfil.
-El temporizador de cinco segundos se arma antes de ordenar el
+El temporizador de ocho segundos se arma antes de ordenar el
 encendido. Los tiempos de las órdenes GPIO no confirman el movimiento físico.
 
 La identificación de planta dispone de una entrada independiente en
@@ -64,7 +64,9 @@ confirmaciones adicionales. Los dos modos físicos de identificación de planta
 conservan salida continua y confirmaciones P, I y C.
 
 Con `--pauses`, el ciclo automático separa el corte de cada pulso de la
-evaluación de P1 con la bomba detenida. El operador define la duración
+evaluación de P1 con la bomba detenida y V1 cerrada. La espera de
+estabilización empieza tras el cierre. Cada reapertura cuenta dentro
+de los 8 s globales y respeta la espera inicial de V1. El operador define la duración
 máxima de pulso, la espera y la consigna en reposo. El plazo global de
 llenado se mantiene entre pulsos. Sin esa opción se conserva el ciclo continuo.
 Se admite una pausa anticipada por una sola muestra durante el pulso.

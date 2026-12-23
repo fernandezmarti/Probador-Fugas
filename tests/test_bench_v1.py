@@ -45,7 +45,8 @@ def test_simulated_peak_precedes_filter() -> None:
         assert controller.update(i * 20, 36) == "llenado"
     assert controller.update(80, 81) == "sobrepresión"
     assert SimulatedFill().update(100, 80) == "sobrepresión"
-    assert SimulatedFill().update(5000, 32) == "tiempo"
+    assert SimulatedFill().update(7999, 32) == "llenado"
+    assert SimulatedFill().update(8000, 32) == "tiempo"
     assert SimulatedFill().update(0, float("nan")) == "error"
 
 
@@ -139,7 +140,7 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
             state[27] = 0
 
     def transfer(data: list[int]) -> bytes:
-        if step == "paused" and state[22] and clock > .06 and not state[27]:
+        if step == "paused" and not state[22] and clock > .06 and not state[27]:
             return b"\x23\x00"
         if state[27]:
             assert state[22] and not state[23]
@@ -189,7 +190,7 @@ def test_invalid_pwm(monkeypatch: pytest.MonkeyPatch, raw: str) -> None:
         run_bench_v1.prompt_pwm()
 
 
-@pytest.mark.parametrize("scenario", ["held", "retry", "peak", "timeout", "invalid", "trigger", "jump"])
+@pytest.mark.parametrize("scenario", ["held", "retry", "peak", "timeout", "invalid", "trigger", "jump", "reopen"])
 def test_pause_control(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
     clock = 0.0
     starts = 0
@@ -222,7 +223,9 @@ def test_pause_control(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
             if scenario == "jump":
                 return b"\x2e\x00"
             return b"\x26\x00"
-        if not opened or not starts:
+        if scenario == "reopen" and opened and starts:
+            return b"\x60\x00"
+        if opened or not starts or scenario == "reopen":
             return b"\x20\x00"
         if scenario == "timeout" or (scenario in ("retry", "trigger") and starts == 1):
             return b"\x20\x00"
@@ -232,7 +235,7 @@ def test_pause_control(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
     v1 = SimpleNamespace(on=lambda: valve(True), off=lambda: valve(False))
     pulse = 200 if scenario == "held" else 30
     error = {"peak": RuntimeError, "jump": RuntimeError, "invalid": RuntimeError,
-             "timeout": TimeoutError}.get(scenario)
+             "reopen": RuntimeError, "timeout": TimeoutError}.get(scenario)
     trigger = 65 if scenario in ("trigger", "jump") else None
     with pytest.raises(error) if error else nullcontext():
         run_bench_v1.run_cycle(SimpleNamespace(on=start, off=stop), [v1], read, output,
@@ -243,7 +246,7 @@ def test_pause_control(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
     if error:
         assert opened
         if scenario == "timeout":
-            assert 5 <= clock < 5.1
+            assert 8 <= clock < 8.1
         else:
             assert starts == 1
         return
@@ -253,6 +256,14 @@ def test_pause_control(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
     command = "pausar_bomba_por_pico" if scenario == "trigger" else "pausar_bomba"
     pauses = [r for r in rows if r["command"] == command]
     assert len(pauses) == starts and all(not r["stop_reason"] for r in pauses)
+    openings = [r for r in rows if r["command"] == "abrir_v1"]
+    pulses = [r for r in rows if r["command"] == "encender_bomba"]
+    assert len(openings) == len(pulses) == starts
+    for opening, pulse_row in zip(openings, pulses):
+        assert float(pulse_row["elapsed_s"]) - float(opening["command_end_s"]) >= .019999
+    for pause in pauses:
+        assert rows[rows.index(pause) + 1]["command"] == "cerrar_v1"
+    assert sum(r["command"] == "cerrar_v1" for r in rows) == starts + 1
     first = next(r for r in rows if r["command"] == "encender_bomba")
     assert float(pauses[0]["elapsed_s"]) - float(first["command_end_s"]) == pytest.approx(
         {"held": .05, "trigger": 0}.get(scenario, .03))
@@ -316,7 +327,7 @@ def test_controller(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
             rows = list(csv.DictReader(StringIO(output.getvalue())))
             start = next(float(r["elapsed_s"]) for r in rows if r["command"] == "encender_bomba")
             assert start >= .020
-            assert clock - start == pytest.approx(5)
+            assert clock - start == pytest.approx(8)
 
 
 @pytest.mark.parametrize("scenario", ["median", "stale", "persistent", "disabled", "during", "peak"])

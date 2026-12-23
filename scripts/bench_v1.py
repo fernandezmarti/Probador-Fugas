@@ -25,7 +25,7 @@ class SimulatedFill:
 
     def update(self, elapsed_ms: float, pressure: float) -> str:
         """Tiempo relativo al encendido virtual de la bomba."""
-        if elapsed_ms >= 5000:
+        if elapsed_ms >= 8000:
             return "tiempo"
         if not isfinite(pressure):
             return "error"

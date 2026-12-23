@@ -134,7 +134,7 @@ Usa solo la biblioteca estándar. El controlador virtual abre V1 y espera
 Con seis lecturas consecutivas ≥ 35 cmH₂O, el primer corte posible ocurre
 unos 50 ms después de la primera lectura.
 El límite instantáneo de 80 cmH₂O tiene prioridad incluso en la primera
-lectura. El tiempo máximo virtual es de 5 s. Al alcanzar el objetivo,
+lectura. El tiempo máximo virtual es de 8 s. Al alcanzar el objetivo,
 simula apagar la bomba y cerrar V1.
 El CSV nuevo incluye los eventos y
 2001 muestras ficticias desde el cierre hasta los 20 s inclusive, cada 10 ms
@@ -241,7 +241,7 @@ El porcentaje indica ciclo útil, no caudal medido.
    suma una al contador. Una inferior lo reinicia. Al llegar a seis
    consecutivas se ordena apagar la bomba y
    cerrar V1. El registro posterior dura al menos 20 s. Ctrl+C solicita cancelar.
-   Ante cancelación o fallo del ciclo (incluidos 5 s de llenado, P1 inválida o
+   Ante cancelación o fallo del ciclo (incluidos 8 s de llenado, P1 inválida o
    P1 ≥ 80 cmH₂O), se intenta apagar la bomba y abrir V1–V4.
 4. Al terminar, incluso tras un fallo o cancelación, el script libera GPIO
    sin esperar el corte de alimentación. Las órdenes de apertura de V1–V4
@@ -260,18 +260,21 @@ Si la muestra ya alcanza 80 cmH₂O, prevalece el fallo y no hay reintento.
 Luego ingresar duración máxima del pulso en ms (mínimo 10),
 espera positiva en ms y objetivo en reposo en cmH₂O (mayor que 0 y hasta 35).
 El pulso termina al cumplir su duración o al reunir seis lecturas ≥ 35 cmH₂O,
-lo que ocurra primero. V1 sigue abierta durante la pausa.
+lo que ocurra primero. En cada pausa se apaga la bomba y se cierra V1.
+La espera comienza al finalizar la orden de cierre. V2–V4 siguen cerradas.
 
 El CSV usa el modo `PAUSAS_P1`. Cada `pausar_bomba` inicia una espera
 (`pausa`) seguida de medición (`reposo`). Seis muestras seguidas ≥ objetivo
 de reposo terminan el llenado. Seis inferiores permiten otro pulso si queda
-tiempo. Con lecturas alternantes la bomba permanece apagada. Se conserva
-el límite instantáneo de 80 cmH₂O y los 5 s incluyen todas las pausas.
-Al alcanzar el objetivo se cierra V1 y se registran 20 s.
+tiempo. Antes de cada nuevo pulso se abre V1 y se comprueba P1 durante
+al menos 20 ms (o la espera mayor de `--opening-ms`, fase `reapertura`).
+Con lecturas alternantes la bomba permanece apagada. Se conserva
+el límite instantáneo de 80 cmH₂O y los 8 s incluyen pausas y reaperturas.
+Al confirmar el objetivo se mantiene V1 cerrada y se registran otros 20 s.
+`since_close_s` se refiere al último cierre de V1.
 
 `pulse_ms`, `settle_ms` y `rest_target_cmh2o` guardan la configuración.
-`since_pump_on_s` se reinicia con cada pulso. P1 con V1 abierta también
-depende de la retención de la bomba. No determina por sí sola el volumen del globo.
+`since_pump_on_s` se reinicia con cada pulso. P1 por sí sola no determina el volumen del globo.
 
 Pruebas de escritorio con dispositivos ficticios:
 `python -m pytest -q tests/test_bench_v1.py`.
@@ -306,4 +309,4 @@ cierre. El CSV distingue el tiempo total y el transcurrido desde esa orden.
 
 Acumula las muestras en memoria hasta terminar o capturar una excepción,
 por lo que una pérdida de energía puede impedir guardar los datos.
-El temporizador de software de 5 s depende del proceso y del sistema operativo.
+El temporizador de software de 8 s depende del proceso y del sistema operativo.

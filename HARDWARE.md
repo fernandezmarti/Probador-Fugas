@@ -98,15 +98,16 @@ que 100. La frecuencia y el caudal efectivos quedan por verificar en la Pi.
 El controlador experimental muestrea cada 10 ms nominales y espera al menos
 20 ms entre la orden de apertura de V1 y el encendido. Para sondas se cuentan
 desde el arranque seis lecturas consecutivas de P1 ≥ 35 cmH₂O. Una lectura
-inferior reinicia la cuenta. El máximo de llenado es 5 s.
+inferior reinicia la cuenta. El máximo de llenado es 8 s.
 El umbral de fallo de 80 cmH₂O en P1 se aplica desde la primera lectura.
 Al alcanzar el objetivo se ordena apagar la bomba, cerrar V1
 y registrar 20 s desde la orden de cierre. Ante fallo o cancelación se solicita
 apagar la bomba y abrir V1–V4. P1 mide del lado de la carga.
 
-En el modo opcional con pausas, V1 permanece abierta mientras la bomba
-está detenida. Queda por medir si hay retorno de aire a través de la bomba
-y contrastar P1 en reposo con el inflado observado para cada sonda.
+En cada pausa se detiene la bomba y se cierra V1 para medir P1 del lado
+de la carga. V2–V4 permanecen cerradas. Si hace falta otro pulso, se reabre
+V1 al menos 20 ms antes de arrancar. Queda por contrastar P1 en reposo
+con el inflado observado para cada sonda.
 
 El operador midió 60 cmH₂O en una prueba de 60 s con las válvulas cerradas.
 

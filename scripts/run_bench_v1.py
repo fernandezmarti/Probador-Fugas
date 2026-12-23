@@ -28,7 +28,7 @@ STEP_LIMIT_CMH2O = 110.0
 STEP_DURATION_S = 3.0
 RETRY_INTERVAL_S = 0.020
 PWM_FREQUENCY_HZ = 100
-FILL_DURATION_S = 5.0
+FILL_DURATION_S = 8.0
 
 
 @dataclass(frozen=True)
@@ -47,7 +47,7 @@ class Pauses:
         if not (self.pulse_ms >= SAMPLE_INTERVAL_S * 1000 and self.settle_ms > 0
                 and (self.pulse_ms + self.settle_ms) / 1000
                 + profile.required_samples * SAMPLE_INTERVAL_S < FILL_DURATION_S):
-            raise ValueError("Usá pulsos de al menos 10 ms y espera positiva dentro de los 5 s")
+            raise ValueError("Usá pulsos de al menos 10 ms y espera positiva dentro de los 8 s")
 
 
 def wait_next(previous: float, deadline: Optional[float] = None) -> None:
@@ -211,23 +211,33 @@ def run_cycle(
             raise RuntimeError("Sobrepresión en P1")
         return pressure
 
+    opening_s = max(OPENING_MIN_S, opening_ms / 1000)
+
+    def pause_pump(command: str) -> float:
+        order(command, pump.off)
+        return order("cerrar_v1", valves[0].off)
+
+    def open_valve(until: Optional[float] = None) -> None:
+        opened = order("abrir_v1", valves[0].on)
+        ready = opened + opening_s
+        next_check = opened
+        while True:
+            wait_next(next_check, until)
+            next_check = time.monotonic()
+            if until is not None and next_check >= until:
+                raise TimeoutError("Llenado agotado al reabrir V1")
+            if sample("apertura" if until is None else "reapertura") >= profile.target_cmh2o:
+                raise RuntimeError("Presión residual al abrir V1")
+            if time.monotonic() >= ready:
+                break
+
     try:
         order("apagar_bomba", pump.off)
         for i, valve in enumerate(valves, 1):
             order(f"cerrar_v{i}", valve.off)
         if sample("inicial") >= profile.target_cmh2o:
             raise RuntimeError("P1 ya alcanzó el objetivo")
-        opened = order("abrir_v1", valves[0].on)
-        # Separar conversiones aunque no se conozca el tiempo mecánico.
-        ready = opened + max(OPENING_MIN_S, opening_ms / 1000)
-        next_check = opened
-        while True:
-            wait_next(next_check)
-            next_check = time.monotonic()
-            if sample("apertura") >= profile.target_cmh2o:
-                raise RuntimeError("Presión residual al abrir V1")
-            if time.monotonic() >= ready:
-                break
+        open_valve()
         deadline = time.monotonic() + duration
         watchdog.start()
         if time.monotonic() >= deadline:
@@ -239,7 +249,7 @@ def run_cycle(
             tick = time.monotonic()
             if tick < deadline:
                 if pauses and resting_since is None and tick >= pump_started + pauses.pulse_ms / 1000:
-                    resting_since = order("pausar_bomba", pump.off)
+                    resting_since = pause_pump("pausar_bomba")
                 phase = "llenado"
                 if pauses and resting_since is not None:
                     phase = "reposo" if tick >= resting_since + pauses.settle_ms / 1000 else "pausa"
@@ -258,18 +268,22 @@ def run_cycle(
                 if below >= profile.required_samples:
                     # No iniciar otro pulso si ya no cabe una comprobación en reposo.
                     remaining = deadline - time.monotonic()
-                    if remaining <= pauses.settle_ms / 1000 + profile.required_samples * SAMPLE_INTERVAL_S:
+                    if remaining <= opening_s + pauses.settle_ms / 1000 + profile.required_samples * SAMPLE_INTERVAL_S:
                         wait_next(tick, deadline)
                         continue
+                    open_valve(deadline)
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("Llenado agotado al reabrir V1")
                     target.count = above = below = 0
                     diagnostic.clear()
                     resting_since = None
                     pump_started = order("encender_bomba", pump.on)
+                    continue
             elif pauses and phase == "llenado":
                 if pauses.trigger_cmh2o is not None and pressure >= pauses.trigger_cmh2o:
-                    resting_since = order("pausar_bomba_por_pico", pump.off)
+                    resting_since = pause_pump("pausar_bomba_por_pico")
                 elif target.count >= profile.required_samples:
-                    resting_since = order("pausar_bomba", pump.off)
+                    resting_since = pause_pump("pausar_bomba")
             elif not pauses and not identification and target.count >= profile.required_samples:
                 stop_reason = "objetivo"
                 break
@@ -279,11 +293,12 @@ def run_cycle(
             wait_next(tick, wake)
         order("apagar_bomba", pump.off)
         watchdog.cancel()
-        closed = order("cerrar_v1", valves[0].off)
+        closed = resting_since if resting_since is not None else order("cerrar_v1", valves[0].off)
+        record_start = time.monotonic()
         while True:
             tick = time.monotonic()
             sample("registro")
-            if rows[-1][2] >= 20.0:
+            if time.monotonic() - record_start >= 20.0:
                 break
             wait_next(tick)
         watchdog.join()
@@ -291,7 +306,7 @@ def run_cycle(
         save_rows()
         file.flush()
         if pauses:
-            print(f"Objetivo en reposo alcanzado. Última lectura antes del cierre: {pressure:.2f} cmH₂O.")
+            print(f"Objetivo en reposo alcanzado con V1 cerrada: {pressure:.2f} cmH₂O.")
     except BaseException as error:
         if not stop_reason:
             stop_reason = "cancelado" if isinstance(error, KeyboardInterrupt) else "fallo"
@@ -430,7 +445,7 @@ def main() -> int:
                         help="Solo para P1 con estado 2 confirmado como dato repetido")
     parser.add_argument("--product", choices=PROFILES, default="sondas",
                         help="Perfil de llenado (solo sondas habilitado)")
-    parser.add_argument("--pauses", action="store_true", help="Alternar pulsos y mediciones con V1 abierta")
+    parser.add_argument("--pauses", action="store_true", help="Alternar pulsos y mediciones con V1 cerrada")
     args = parser.parse_args()
     if not isfinite(args.opening_ms) or args.opening_ms < 0:
         parser.error("Tiempo de apertura inválido")

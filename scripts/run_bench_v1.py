@@ -15,9 +15,13 @@ import time
 from typing import Callable, Optional, Protocol, Sequence, TextIO
 
 if __package__:
+    from .pressure_profiles import PROBE_PWM, RelativeTarget
+    from .record_pressure import MBAR_MAX, PA_PER_CMH2O
     from .pressure_profiles import PLANT_PROBE, PROFILES, ConsecutiveTarget, FillProfile, get_profile
     from .record_pressure import RAW_MAX, RAW_MIN, decode_pressure, reserve_spi
 else:
+    from pressure_profiles import PROBE_PWM, RelativeTarget
+    from record_pressure import MBAR_MAX, PA_PER_CMH2O
     from pressure_profiles import PLANT_PROBE, PROFILES, ConsecutiveTarget, FillProfile, get_profile
     from record_pressure import RAW_MAX, RAW_MIN, decode_pressure, reserve_spi
 
@@ -114,10 +118,17 @@ def run_cycle(
     pump: Output, valves: Sequence[Output], read: Callable[[], Sequence[int]], file: TextIO,
     *, opening_ms: float = 0, retry_stale: bool = False, product: str = "sondas", identification: bool = False,
     custom: Optional[FillProfile] = None, pauses: Optional[Pauses] = None,
-    step_limit: float = STEP_LIMIT_CMH2O,
+    step_limit: float = STEP_LIMIT_CMH2O, probe: Optional[str] = None,
 ) -> None:
     """Ejecutar una vez. El propietario de las salidas debe mantener su estado final."""
     profile = cycle_profile(product, identification, custom)
+    relative = None
+    if probe is not None:
+        if probe not in PROBE_PWM or identification or custom or pauses or product != "sondas":
+            raise ValueError("Modo de sonda incompatible")
+        if not isinstance(pump, PwmPump) or pump.percent != PROBE_PWM[probe]:
+            raise ValueError("PWM incompatible con la sonda")
+        relative = RelativeTarget()
     target = ConsecutiveTarget(profile)
     writer = csv.writer(file)
     if not isfinite(opening_ms) or opening_ms < 0:
@@ -131,6 +142,9 @@ def run_cycle(
     mode = "ESCALON_P1" if identification else "CICLO_P1"
     if custom is not None:
         mode = "PLANTA_CONTROLADA_P1"
+    if relative:
+        mode = "RELATIVO_P1"
+        limit = None
     settings = ("", limit, "") if identification else (profile.target_cmh2o, limit, profile.required_samples)
     settings += (pump.percent, PWM_FREQUENCY_HZ) if isinstance(pump, PwmPump) else (100, "")
     if pauses:
@@ -147,13 +161,19 @@ def run_cycle(
                      "median3_cmh2o", "since_pump_on_s", "mode", "stop_reason",
                      "product", "consecutive_samples", "target_cmh2o", "peak_cmh2o", "required_samples",
                      "pump_pwm_percent", "pump_pwm_hz", "pulse_ms", "settle_ms", "rest_target_cmh2o",
-                     "pause_trigger_cmh2o"))
+                     "pause_trigger_cmh2o", "probe", "baseline_cmh2o", "baseline_samples"))
     file.flush()
     start = time.monotonic()
     closed = None
     rows = []
     writing = False
     diagnostic = deque(maxlen=3)
+
+    def csv_settings() -> tuple:
+        if relative:
+            return (relative.threshold, None, relative.required_samples, *settings[3:],
+                    probe, relative.baseline, len(relative.samples))
+        return (*settings, None, None, None)
 
     def save_rows() -> None:
         """Conservar la mediana de cinco para comparar con ensayos anteriores."""
@@ -179,7 +199,7 @@ def run_cycle(
             if command.startswith("apagar_bomba") and pulse_start is not None:
                 reason = stop_reason
             writer.writerow((*row[:7], filtered, command, end, median3, since_pump, mode, reason,
-                             "" if identification else product, count, *settings))
+                             "" if identification else product, count, *csv_settings()))
 
     def order(name: str, action: Callable[[], None]) -> float:
         before = time.monotonic()
@@ -209,7 +229,11 @@ def run_cycle(
                 diagnostic.append(pressure)
                 if len(diagnostic) == 3:
                     median3 = median(diagnostic)
-                if pressure < limit:
+                if relative:
+                    relative.update(now - pump_started, pressure)
+                    if relative.threshold is not None:
+                        count = relative.count
+                elif pressure < limit:
                     target.update(pressure)
                     count = target.count
             rows.append((phase, now - start, None if closed is None else now - closed,
@@ -219,7 +243,9 @@ def run_cycle(
             time.sleep(RETRY_INTERVAL_S)
         if pressure is None or not RAW_MIN <= raw <= RAW_MAX:
             raise RuntimeError(f"Lectura P1 inválida en {phase} (status={status}, raw={raw})")
-        if pressure >= limit:
+        if relative and relative.threshold is not None and relative.threshold >= MBAR_MAX * 100 / PA_PER_CMH2O:
+            raise RuntimeError("Objetivo fuera del rango medible de P1")
+        if limit is not None and pressure >= limit:
             if closed is None:
                 stop_reason = "sobrepresion"
             raise RuntimeError("Sobrepresión en P1")
@@ -240,7 +266,8 @@ def run_cycle(
             next_check = time.monotonic()
             if until is not None and next_check >= until:
                 raise TimeoutError("Llenado agotado al reabrir V1")
-            if sample("apertura" if until is None else "reapertura") >= profile.target_cmh2o:
+            opening_pressure = sample("apertura" if until is None else "reapertura")
+            if not relative and opening_pressure >= profile.target_cmh2o:
                 raise RuntimeError("Presión residual al abrir V1")
             if time.monotonic() >= ready:
                 # Separar la última lectura de apertura de la primera de llenado.
@@ -251,7 +278,8 @@ def run_cycle(
         order("apagar_bomba", pump.off)
         for i, valve in enumerate(valves, 1):
             order(f"cerrar_v{i}", valve.off)
-        if sample("inicial") >= profile.target_cmh2o:
+        initial_pressure = sample("inicial")
+        if not relative and initial_pressure >= profile.target_cmh2o:
             raise RuntimeError("P1 ya alcanzó el objetivo")
         open_valve()
         deadline = time.monotonic() + duration
@@ -277,7 +305,11 @@ def run_cycle(
                     stop_reason = "tiempo"
                     break
                 raise TimeoutError("Llenado agotado")
-            if pauses and phase == "reposo":
+            if relative:
+                if relative.count >= relative.required_samples:
+                    stop_reason = "objetivo_relativo"
+                    break
+            elif pauses and phase == "reposo":
                 above = above + 1 if pressure >= pauses.target_cmh2o else 0
                 below = below + 1 if pressure < pauses.target_cmh2o else 0
                 if above >= profile.required_samples:
@@ -345,7 +377,7 @@ def run_cycle(
             save_rows()
         writer.writerow(("interrumpido", time.monotonic() - start, "", "", "", "",
                          f"{type(error).__name__}: {error}", "", "", "", "", "", mode, stop_reason,
-                         "" if identification else product, None, *settings))
+                         "" if identification else product, None, *csv_settings()))
         file.flush()
         if failures:
             raise RuntimeError(f"Fallo de salidas: {failures}") from error
@@ -358,8 +390,11 @@ def interrupt(signum: int, frame: object) -> None:
 
 def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
                      product: str = "sondas", identification: bool = False,
-                     custom: Optional[FillProfile] = None, use_pauses: bool = False) -> int:
+                     custom: Optional[FillProfile] = None, use_pauses: bool = False,
+                     probe: Optional[str] = None) -> int:
     profile = cycle_profile(product, identification, custom)
+    if probe is not None and (probe not in PROBE_PWM or identification or custom or use_pauses):
+        raise ValueError("Modo de sonda incompatible")
     import spidev
     from gpiozero import DigitalOutputDevice
 
@@ -368,7 +403,11 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
     print("BANCO REAL. Sin P0 ni venteo. Una falla puede comunicar V1–V4.")
     percent = 100.0
     step_limit = STEP_LIMIT_CMH2O
-    if identification:
+    if probe:
+        percent = PROBE_PWM[probe]
+        print(f"{probe.upper()} al {percent:g} % PWM. Media inicial de 100 ms + 40 cmH₂O, "
+              "3 muestras superiores. Sin corte fijo por sobrepresión. Inicio automático.")
+    elif identification:
         print(f"IDENTIFICACIÓN EN BANCO. Sin paciente. Pulso de hasta {STEP_DURATION_S:g} s "
               "sin objetivo de presión. P1 no supervisa la bomba si V1 queda cerrada. "
               "Inicio automático tras ingresar PWM y corte y comprobar P1.")
@@ -388,7 +427,7 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
         if input("P + Enter para confirmar y preparar. Enter para cancelar: ").strip().upper() != "P":
             print("Preparación cancelada antes de reservar GPIO.")
             return 2
-    elif not identification:
+    elif not identification and not probe:
         percent = prompt_pwm()
         if use_pauses:
             trigger = input(
@@ -433,7 +472,7 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
             raise RuntimeError(f"Lectura P1 inválida antes del ciclo (status={status}, raw={raw})")
         if identification and pressure >= step_limit:
             raise RuntimeError("P1 inicial alcanza el corte del escalón. Arranque inhibido")
-        if pressure >= profile.target_cmh2o:
+        if not probe and pressure >= profile.target_cmh2o:
             raise RuntimeError(f"P1 inicial de {pressure:.2f} cmH₂O alcanza el objetivo. Arranque inhibido")
         file = stack.enter_context(output.open("x", newline="", encoding="utf-8"))
         previous = signal.signal(signal.SIGTERM, interrupt)
@@ -449,7 +488,7 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
             wait_next(precheck)
             run_cycle(pump, valves, read, file, opening_ms=opening_ms, retry_stale=retry_stale,
                       product=product, identification=identification, custom=custom, pauses=pauses,
-                      step_limit=step_limit)
+                      step_limit=step_limit, probe=probe)
             print(f"Registro completo: {output}. La carga puede seguir presurizada.")
         except BaseException as error:
             print(f"Ciclo interrumpido: {type(error).__name__} {error}", file=sys.stderr)
@@ -471,20 +510,23 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, metavar="ARCHIVO.csv")
     parser.add_argument("--experimental", action="store_true", required=True,
-                        help="Pedir PWM e iniciar un ciclo físico tras los controles previos")
+                        help="Iniciar un ciclo físico tras los controles previos")
     parser.add_argument("--opening-ms", type=float, default=0,
                         help="Espera tras ordenar la apertura de V1 (mínimo 20 ms)")
     parser.add_argument("--retry-stale", action="store_true",
                         help="Solo para P1 con estado 2 confirmado como dato repetido")
     parser.add_argument("--product", choices=PROFILES, default="sondas",
                         help="Perfil de llenado (solo sondas habilitado)")
-    parser.add_argument("--pauses", action="store_true", help="Alternar pulsos y mediciones con V1 cerrada")
+    strategy = parser.add_mutually_exclusive_group()
+    strategy.add_argument("--pauses", action="store_true", help="Alternar pulsos y mediciones con V1 cerrada")
+    strategy.add_argument("--probe", type=str.lower, choices=PROBE_PWM,
+                          help="Usar PWM por sonda y corte relativo, sin pedir PWM")
     args = parser.parse_args()
     if not isfinite(args.opening_ms) or args.opening_ms < 0:
         parser.error("Tiempo de apertura inválido")
     try:
         return supervised_cycle(args.output, args.opening_ms, args.retry_stale, product=args.product,
-                                use_pauses=args.pauses)
+                                use_pauses=args.pauses, probe=args.probe)
     except KeyboardInterrupt:
         return 130
     except Exception as error:

@@ -95,7 +95,13 @@ Quedan por medir la corriente de arranque y el mínimo ciclo útil de arranque
 con carga. El bench solicita PWM a 100 Hz en BCM 27 para porcentajes menores
 que 100. La frecuencia y el caudal efectivos quedan por verificar en la Pi.
 
-El controlador experimental muestrea cada 10 ms nominales y espera al menos
+El modo `--probe` usa 45 % de PWM para BA-006-SEMI (Fr6) y 85 % para
+BA-A-SEMI (Fr8). La referencia de los primeros 100 ms incluye el arranque
+de la bomba y la respuesta de la carga. No mide por separado la componente
+resistiva. La orden de cierre tras tres muestras por encima de la referencia
+más 40 cmH₂O requiere contraste con el inflado observado.
+
+El controlador de objetivo fijo muestrea cada 10 ms nominales y espera al menos
 20 ms entre la orden de apertura de V1 y el encendido. Para sondas se cuentan
 desde el arranque seis lecturas consecutivas de P1 ≥ 35 cmH₂O. Una lectura
 inferior reinicia la cuenta. El máximo de llenado es 8 s.

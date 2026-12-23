@@ -82,3 +82,20 @@ reabrir V1, a 0,263, 0,175 y 0,154 ms de la anterior. Se conserva el período
 nominal de 10 ms al cambiar de fase y se completa la espera de apertura
 con la bomba apagada. El significado del estado 2 sigue pendiente de
 confirmación para la referencia completa de P1.
+
+## Referencia inicial por sonda
+
+Para `--probe` se eligió la media aritmética en [0, 100 ms) desde el
+encendido. Al reproducir los escalones con el PWM solicitado, los cortes
+por tres muestras superiores a la referencia más 40 cmH₂O fueron los siguientes.
+
+| CSV | Sonda | PWM | Referencia media | Corte con media | Corte con mediana |
+|---|---|---:|---:|---:|---:|
+| planta108 | Fr6 | 45 % | 22,23 cmH₂O | 0,151 s | 0,151 s |
+| planta121 | Fr8 | 85 % | 24,68 cmH₂O | 1,319 s | Sin cruce triple |
+| planta122 | Fr8 | 85 % | 25,27 cmH₂O | 2,175 s | 2,175 s |
+
+La prueba 121 terminó por el límite anterior. No se conoce el comportamiento
+posterior. Las tres reproducciones estiman cuándo se ordenaría el corte,
+sin confirmar volumen ni presión retenida. Los modos anteriores mantienen
+sus parámetros para comparar estrategias.

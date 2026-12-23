@@ -1,6 +1,7 @@
 """Criterios del banco experimental, independientes de la GUI."""
 
 from dataclasses import dataclass
+from statistics import mean
 from typing import Optional
 
 
@@ -22,6 +23,35 @@ PROFILES: dict[str, Optional[FillProfile]] = {
     "sensores": None,
     "equipos": None,
 }
+
+PROBE_PWM = {"fr6": 45, "fr8": 85}
+
+
+class RelativeTarget:
+    """Estimar P1 al arrancar y contar cruces consecutivos tras la ventana."""
+
+    window_s = 0.100
+    increment = 40.0
+    required_samples = 3
+
+    def __init__(self) -> None:
+        self.samples: list[float] = []
+        self.baseline: Optional[float] = None
+        self.threshold: Optional[float] = None
+        self.count = 0
+
+    def update(self, elapsed: float, pressure: float) -> bool:
+        # Redondear a nanosegundos al restar dos marcas del reloj monotónico.
+        if round(elapsed, 9) < self.window_s:
+            self.samples.append(pressure)
+            return False
+        if self.threshold is None:
+            if not self.samples:
+                raise RuntimeError("Sin muestras de referencia en los primeros 100 ms")
+            self.baseline = mean(self.samples)
+            self.threshold = self.baseline + self.increment
+        self.count = self.count + 1 if pressure > self.threshold else 0
+        return self.count >= self.required_samples
 
 
 def get_profile(product: str) -> FillProfile:

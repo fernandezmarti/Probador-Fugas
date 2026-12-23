@@ -228,6 +228,30 @@ La GUI sigue en simulación. En Raspberry Pi OS
 se necesita SPI0 habilitado, acceso a GPIO y SPI, y los paquetes de Python
 `gpiozero` y `spidev` (paquetes del sistema `python3-gpiozero` y `python3-spidev`).
 
+#### Sondas con referencia inicial de P1
+
+Elegir un solo comando y un CSV nuevo. **Arranque automático** sin pedir PWM.
+
+```sh
+python3 scripts/run_bench_v1.py --experimental --probe fr6 fr6.csv
+python3 scripts/run_bench_v1.py --experimental --probe fr8 fr8.csv
+```
+
+Fr6 usa 45 % de PWM y Fr8 usa 85 %. El modo `RELATIVO_P1` calcula una sola
+media con las lecturas desde el encendido hasta antes de 100 ms. Desde
+los 100 ms exige tres muestras consecutivas estrictamente superiores a
+esa media más 40 cmH₂O. Una lectura igual o inferior reinicia la cuenta.
+Se apaga la bomba, se cierra V1 y se registra P1 durante 20 s.
+
+Este modo no aplica los umbrales fijos de 35 y 80 cmH₂O ni admite `--pauses`.
+No hay corte independiente por presión en este modo. Conserva los 8 s de
+llenado y la validación de P1. Si falta la referencia o el objetivo es
+inalcanzable dentro del rango configurado de P1, interrumpe el ciclo.
+El CSV incluye `probe`, `baseline_cmh2o`, `baseline_samples`, `target_cmh2o`
+y `consecutive_samples`. La causa de corte normal es `objetivo_relativo`.
+
+#### Ciclo con objetivo fijo y PWM manual
+
 ```sh
 python3 scripts/run_bench_v1.py --experimental ensayo01.csv
 ```

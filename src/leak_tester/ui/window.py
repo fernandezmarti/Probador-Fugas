@@ -3,6 +3,7 @@
 from PyQt5.QtCore import QLocale, Qt, QTimer
 from PyQt5.QtGui import QCloseEvent
 from PyQt5.QtWidgets import (
+    QApplication,
     QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QProgressBar,
     QStackedWidget, QVBoxLayout, QWidget,
 )
@@ -20,7 +21,7 @@ class Window(QMainWindow):
         super().__init__()
         self.setWindowTitle("Probador de fugas")
         self.controller = controller
-        self.physical = controller.bench is not None
+        self.physical = False
         self._closing = False
         self._product = PROFILES[0]
         self._model = ""
@@ -45,22 +46,19 @@ class Window(QMainWindow):
         header.addStretch()
         self.system_status = label("Sistema listo", "muted")
         header.addWidget(self.system_status)
-        header.addWidget(label("BANCO REAL · EXPERIMENTAL" if self.physical else "SIMULACIÓN", "badge"))
+        self.mode_badge = label("SIMULACIÓN", "badge")
+        self.mode_badge.setVisible(controller.bench is None)
+        header.addWidget(self.mode_badge)
         layout.addLayout(header)
 
         self.stack = QStackedWidget()
         layout.addWidget(self.stack, 1)
         self.setCentralWidget(root)
-        if self.physical:
-            probes = next(p for p in PROFILES if p.key == "probes")
-            self.home = self._build_model_menu(probes, tuple(COMPARISON_PROBES))
-            self.model_menus = {"probes": self.home}
-        else:
-            self._build_home()
-            self.model_menus = {
-                profile.key: self._build_model_menu(profile, MODELS_BY_PRODUCT[profile.key])
-                for profile in PROFILES if profile.key in MODELS_BY_PRODUCT
-            }
+        self._build_home()
+        self.model_menus = {
+            profile.key: self._build_model_menu(profile, MODELS_BY_PRODUCT[profile.key])
+            for profile in PROFILES if profile.key in MODELS_BY_PRODUCT
+        }
         self._build_preparation()
         self._build_running()
         self._build_result()
@@ -112,10 +110,7 @@ class Window(QMainWindow):
             )
             cards.addWidget(card, 1)
         layout.addLayout(cards, 1)
-        if not self.physical:
-            layout.addLayout(row(button("Volver al inicio", self._go_home)))
-        else:
-            layout.addWidget(label("Banco sin paciente · La prueba acciona la bomba y V1."))
+        layout.addLayout(row(button("Volver al inicio", self._go_home)))
         return page
 
     def _build_preparation(self) -> None:
@@ -125,7 +120,15 @@ class Window(QMainWindow):
         self.scenario = QComboBox()
         for scenario in Scenario:
             self.scenario.addItem(scenario.value, scenario)
-        if self.physical:
+        self.demo_title = label("Escenario demo", "muted")
+        self.demo_help = label(f"{PROTOCOL_NAME} · Simulá la conexión del producto y elegí un escenario.")
+        for widget in (self.demo_title, self.scenario, self.demo_help):
+            layout.addWidget(widget)
+        if self.controller.bench is not None:
+            self.bench_options = QWidget()
+            options = QVBoxLayout(self.bench_options)
+            options.setContentsMargins(0, 0, 0, 0)
+            layout.addWidget(self.bench_options)
             self.seconds = QDoubleSpinBox()
             self.seconds.setLocale(QLocale(QLocale.Spanish, QLocale.Argentina))
             self.seconds.setRange(1.05, 9999.99)
@@ -134,7 +137,7 @@ class Window(QMainWindow):
             self.seconds.setButtonSymbols(QDoubleSpinBox.NoButtons)
             self.seconds.setAlignment(Qt.AlignCenter)
             self.seconds.setAccessibleName("Inicio de la segunda media en segundos")
-            layout.addWidget(label("Segunda media desde el cierre de V1 · Primera media a los 50 ms"))
+            options.addWidget(label("Segunda media desde el cierre de V1 · Primera media a los 50 ms"))
             controls = QHBoxLayout()
             for step in (-1, -.05, 0, .05, 1):
                 if not step:
@@ -144,12 +147,8 @@ class Window(QMainWindow):
                                      lambda checked=False, s=step: self.seconds.setValue(self.seconds.value() + s))
                     control.setAutoRepeat(True)
                     controls.addWidget(control, 1)
-            layout.addLayout(controls)
-            layout.addWidget(label("Medias de 1 s · Registro mínimo de 20 s · Sin corte fijo por sobrepresión"))
-        else:
-            layout.addWidget(label("Escenario demo", "muted"))
-            layout.addWidget(self.scenario)
-            layout.addWidget(label(f"{PROTOCOL_NAME} · Simulá la conexión del producto y elegí un escenario."))
+            options.addLayout(controls)
+            options.addWidget(label("Medias de 1 s · Registro mínimo de 20 s · Sin corte fijo por sobrepresión"))
         self.model_label = label("", "muted")
         layout.addWidget(self.model_label)
         self.preparation_status = label("", "muted")
@@ -160,7 +159,7 @@ class Window(QMainWindow):
         self.identifier.returnPressed.connect(self.identifier.selectAll)
         layout.addLayout(row(self.identifier, button("Borrar lote", self._clear_id)))
         layout.addStretch()
-        self.start_button = button("Iniciar ensayo físico" if self.physical else "Iniciar ensayo", self._start, "primary")
+        self.start_button = button("Iniciar ensayo", self._start, "primary")
         self.preparation_back = button("Volver al inicio", self._back_from_preparation)
         layout.addLayout(row(self.preparation_back, self.start_button))
         self.scenario.activated.connect(lambda _: self.identifier.setFocus())
@@ -197,8 +196,9 @@ class Window(QMainWindow):
         self.result_summary = label("")
         layout.addWidget(self.outcome)
         layout.addWidget(self.details)
-        if self.physical:
+        if self.controller.bench is not None:
             self.pressures = QWidget()
+            self.pressures.hide()
             values = QHBoxLayout(self.pressures)
             values.setContentsMargins(0, 6, 0, 6)
             self.pressure_titles = []
@@ -217,12 +217,56 @@ class Window(QMainWindow):
             layout.addWidget(self.pressures)
         layout.addWidget(self.result_summary)
         layout.addStretch()
-        layout.addLayout(row(button("Volver al inicio", self._go_home),
-                             button("Nuevo ensayo", self._repeat, "primary")))
+        self.home_button = button("Volver al inicio", self._go_home)
+        self.repeat_button = button("Nuevo ensayo", self._repeat, "primary")
+        if self.controller.bench is not None:
+            self.leak_question = QWidget()
+            answers = QHBoxLayout(self.leak_question)
+            answers.setContentsMargins(0, 0, 0, 0)
+            answers.addWidget(label("¿Fugó?", "stage"))
+            self.leak_yes = button("Sí", lambda: self._label_leak(True))
+            self.leak_no = button("No", lambda: self._label_leak(False))
+            self.leak_skip = button("Sin etiqueta", lambda: self._ask_leak(False))
+            for answer in (self.leak_yes, self.leak_no, self.leak_skip):
+                answers.addWidget(answer, 1)
+            self.leak_question.hide()
+            layout.addWidget(self.leak_question)
+            self.controller.observation_finished.connect(self._label_saved)
+        layout.addLayout(row(self.home_button, self.repeat_button))
+
+    def _ask_leak(self, enabled: bool) -> None:
+        self.leak_question.setVisible(enabled)
+        self.home_button.setEnabled(not enabled)
+        self.repeat_button.setEnabled(not enabled)
+        if enabled:
+            self.leak_question.setEnabled(False)
+            QTimer.singleShot(QApplication.doubleClickInterval(), self._enable_answers)
+
+    def _enable_answers(self) -> None:
+        if not self.controller.saving_observation:
+            self.leak_question.setEnabled(True)
+
+    def _label_leak(self, observed: bool) -> None:
+        if self.controller.label_leak(observed):
+            self.leak_question.setEnabled(False)
+
+    def _label_saved(self, error: str) -> None:
+        if error:
+            self._closing = False
+            self.system_status.setText("No se guardó. Reintentá.")
+            self._enable_answers()
+            return
+        self._ask_leak(False)
+        self.system_status.setText("Fuga registrada" if self.controller.session.leak_observed else "Sin fuga")
+        if self._closing:
+            QTimer.singleShot(0, self.close)
 
     def _prepare(self, product: Product, model: str = "") -> None:
         self._product = product
         self._model = model
+        self.physical = self.controller.uses_bench(product.key, model)
+        self.mode_badge.setText("BANCO REAL" if self.physical else "SIMULACIÓN")
+        self.mode_badge.show()
         if self.physical:
             self.seconds.setValue(15)
         self.scenario.setCurrentIndex(0)
@@ -236,12 +280,14 @@ class Window(QMainWindow):
         self.identifier.setFocus()
 
     def _back_from_preparation(self) -> None:
+        self.mode_badge.setVisible(self.controller.bench is None)
         if self._model:
             self.stack.setCurrentWidget(self.model_menus[self._product.key])
         else:
             self._go_home()
 
     def _go_home(self) -> None:
+        self.mode_badge.setVisible(self.controller.bench is None)
         self.system_status.setText("Sistema listo")
         self.stack.setCurrentWidget(self.home)
 
@@ -251,6 +297,11 @@ class Window(QMainWindow):
 
     def _update_preparation(self) -> None:
         product = self._product.key
+        if self.controller.bench is not None:
+            self.bench_options.setVisible(self.physical)
+            for widget in (self.demo_title, self.scenario, self.demo_help):
+                widget.setVisible(not self.physical)
+            self.start_button.setText("Iniciar ensayo físico" if self.physical else "Iniciar ensayo")
         key = (product, self._model)
         error = self._configuration_errors.get(key)
         checklist = self._checklists.get(key)
@@ -329,10 +380,12 @@ class Window(QMainWindow):
             visual += (f" · {confirmed}/{len(session.checklist.checks)} confirmados"
                        f" · {session.anomalies} {anomaly_label}")
         sample = session.sample
+        if self.controller.bench is not None:
+            self.pressures.setVisible(session.physical and session.comparison is not None)
+            self._ask_leak(session.physical and outcome is Outcome.MEASURED and session.comparison is not None)
         if self.physical:
             self.outcome.setText(outcome.value)
             lines = [f"Inspección visual demo · {visual}"]
-            self.pressures.setVisible(session.comparison is not None)
             if session.comparison is not None:
                 first, last, drop = session.comparison
                 titles = ("Media inicial · 50 ms", f"Media final · {session.comparison_s:g} s", "Caída")
@@ -356,6 +409,10 @@ class Window(QMainWindow):
         self.stack.setCurrentWidget(self.result)
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        if self.controller.saving_observation:
+            event.ignore()
+            self._closing = True
+            return
         if self.physical and self.controller.active:
             event.ignore()
             self._closing = True

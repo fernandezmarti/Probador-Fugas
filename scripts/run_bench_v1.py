@@ -197,7 +197,7 @@ def run_cycle(
                      "pump_pwm_percent", "pump_pwm_hz", "pulse_ms", "settle_ms", "rest_target_cmh2o",
                      "pause_trigger_cmh2o", "probe", "baseline_cmh2o", "baseline_samples",
                      "comparison_s", "initial_mean_cmh2o", "final_mean_cmh2o", "drop_cmh2o",
-                     "initial_samples", "final_samples"))
+                     "initial_samples", "final_samples", "leak_observed"))
     file.flush()
     start = time.monotonic()
     closed = None
@@ -237,7 +237,7 @@ def run_cycle(
                 reason = stop_reason
             writer.writerow((*row[:7], filtered, command, end, median3, since_pump, mode, reason,
                              "" if identification else product, count, *csv_settings(),
-                             *(summary if row is rows[-1] else (None,) * 5)))
+                             *(summary if row is rows[-1] else (None,) * 5), None))
 
     def order(name: str, action: Callable[[], None]) -> float:
         before = time.monotonic()
@@ -424,7 +424,7 @@ def run_cycle(
             save_rows()
         writer.writerow(("interrumpido", time.monotonic() - start, "", "", "", "",
                          f"{type(error).__name__}: {error}", "", "", "", "", "", mode, stop_reason,
-                         "" if identification else product, None, *csv_settings(), *([None] * 5)))
+                         "" if identification else product, None, *csv_settings(), *(None,) * 6))
         file.flush()
         if failures:
             raise RuntimeError(f"Fallo de salidas: {failures}") from error

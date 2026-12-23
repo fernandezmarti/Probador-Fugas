@@ -1,8 +1,8 @@
 # Probador de fugas
 
-Interfaz táctil en español para Sondas, Sensores y Equipos. El arranque habitual
-usa **SIMULACIÓN**. El modo experimental **BANCO REAL** se selecciona al iniciar
-la aplicación en la Raspberry Pi y solo permite ensayar BA-A-SEMI y BA-006-SEMI.
+Interfaz táctil en español para Sondas, Sensores y Equipos. En Raspberry Pi,
+BA-A-SEMI y BA-006-SEMI usan **BANCO REAL**. El resto de los modelos usan
+**SIMULACIÓN**. En escritorio todos los modelos se simulan por defecto.
 
 ## Escritorio
 
@@ -104,12 +104,16 @@ instalar también los paquetes del sistema `python3-gpiozero` y `python3-spidev`
 Desde la raíz del repositorio con el entorno activo, ejecutar
 
 ```sh
-python3 -m leak_tester --bench --fullscreen
+PYTHONPATH=src python3 -m leak_tester --fullscreen
 ```
 
-Abrir la interfaz no inicia el motor. Verificar la cabecera **BANCO REAL**.
-Elegir BA-A-SEMI (Fr8, 85 % PWM) o BA-006-SEMI (Fr6, 45 % PWM). En
-Preparación, ajustar el inicio de la segunda media desde el cierre de V1.
+La aplicación reconoce la Raspberry Pi por `/proc/device-tree/model`.
+`--simulate` fuerza simulación en toda la interfaz. Se conserva `--bench`
+para habilitar explícitamente los mismos dos modelos en Linux.
+Abrir la interfaz no inicia el motor. En Sondas, elegir BA-A-SEMI
+(Fr8, 85 % PWM) o BA-006-SEMI (Fr6, 45 % PWM). En
+Preparación, verificar la cabecera **BANCO REAL** y
+ajustar el inicio de la segunda media desde el cierre de V1.
 Los botones permiten variar el valor en 1 s o 0,05 s. El valor inicial
 es 15 s y el mínimo 1,05 s. Se conserva al repetir el mismo ensayo.
 
@@ -122,6 +126,17 @@ La inspección visual sigue siendo demo e independiente de la medición.
 La pantalla final muestra ambas medias y la caída en cmH₂O, sin dictamen de
 aceptación. El CSV se guarda en `~/pruebas fugas/` con modelo, fecha, hora
 e identificador de sesión. El lote y las respuestas visuales quedan en memoria.
+
+Tras una medición física completa, responder **¿Fugó?** según la observación
+del operador. La respuesta se guarda en la columna `leak_observed` de la
+última fila de registro, junto con `comparison_s`, `initial_mean_cmh2o`,
+`final_mean_cmh2o` y `drop_cmh2o`. Usar `1` para fuga observada y `0` para
+ausencia de fuga. **Sin etiqueta** deja el campo vacío. Si falla el guardado,
+se puede reintentar antes de salir del resultado.
+
+Para estudiar umbrales, seleccionar solo filas con `leak_observed` igual a
+`0` o `1` y agrupar por `probe` y `comparison_s`. Los CSV anteriores sin esa
+columna, los registros incompletos y las respuestas omitidas quedan fuera.
 
 ## Registrador de presión de banco
 
@@ -250,7 +265,7 @@ mantiene el escalón original.
 ### Ciclo automático experimental con P1
 
 El script acciona las salidas del [banco con P1](HARDWARE.md#banco-con-p1).
-La GUI sin `--bench` sigue en simulación. En Raspberry Pi OS
+En Raspberry Pi OS
 se necesita SPI0 habilitado, acceso a GPIO y SPI, y los paquetes de Python
 `gpiozero` y `spidev` (paquetes del sistema `python3-gpiozero` y `python3-spidev`).
 

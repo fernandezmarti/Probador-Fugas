@@ -109,7 +109,14 @@ extremo derecho. Se usan las marcas reales de tiempo porque la cantidad
 de lecturas puede variar. Se conserva el signo de la caída (inicial menos
 final) y el registro mínimo de 20 s. No se clasifica la sonda por este valor.
 
-La interfaz experimental requiere `--bench` al arrancar y limita la selección
-a BA-A-SEMI (Fr8) y BA-006-SEMI (Fr6). Se reutiliza el proceso de ensayo
+El menú original selecciona automáticamente el banco en Raspberry Pi para
+BA-A-SEMI (Fr8) y BA-006-SEMI (Fr6). Se puede forzar la simulación con
+`--simulate`. Se reutiliza el proceso de ensayo
 fuera del hilo gráfico. Los controles visuales demo no determinan la
 conformidad de la medición física. Los demás productos siguen en simulación.
+
+La observación manual de fuga queda en la fila de resumen del CSV de cada
+ensayo físico completo. `leak_observed` toma 1 para sí, 0 para no y queda
+vacío sin observación. La etiqueta es independiente de las respuestas de
+inspección visual y de la caída calculada. Se conserva el conjunto de muestras
+original y se excluyen simulaciones, errores y cancelaciones del etiquetado.

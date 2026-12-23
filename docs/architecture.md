@@ -22,16 +22,17 @@ antes de habilitar el inicio. Los resultados automáticos y visuales se
 conservan en memoria con el identificador de sesión y la versión de la lista.
 El lote opcional se captura en Preparación como texto de un lector en modo
 teclado y se copia a la sesión al iniciar el ensayo.
-El arranque predeterminado usa mediciones, etapas y controles de demostración.
+El escritorio usa mediciones, etapas y controles de demostración por defecto.
 
 El controlador admite recibir un simulador por constructor para probar el
-flujo con muestras controladas. El punto de entrada usa el simulador
-determinista. La preparación de la integración física y el pinout de
+flujo con muestras controladas. La integración física y el pinout de
 referencia están en [HARDWARE.md](../HARDWARE.md).
 
 ## Banco físico experimental
 
-Con `--bench`, el controlador recibe un adaptador `Bench`. Este usa QProcess
+En Raspberry Pi o con `--bench`, el controlador recibe un adaptador `Bench`.
+`Controller.uses_bench` selecciona el origen por familia y modelo. La sesión
+conserva esa decisión hasta finalizar, incluso al cancelar. El adaptador usa QProcess
 para ejecutar `scripts/gui_probe.py` con el mismo intérprete, fuera del hilo
 de Qt. La solicitud JSON incluye perfil, tiempo de comparación y ruta de
 salida. El proceso utiliza el ciclo físico de `run_bench_v1.py`. Comunica
@@ -43,3 +44,8 @@ que terminen proceso e inspección antes de mostrar las medias. El estado de
 medición completa no asigna conformidad. Cancelar solicita SIGTERM y cierra
 el canal de entrada. El proceso comprueba el canal al adquirir muestras.
 Cerrar la ventana durante el ciclo solicita cancelación y espera la salida.
+
+Tras una medición completa, el controlador delega el guardado de la etiqueta
+a `ObservationWriter` en otro hilo. Se valida la fila de resumen, se escribe
+un temporal en el mismo directorio y se reemplaza el CSV de forma atómica.
+Solo tras el reemplazo se confirma la respuesta en la sesión.

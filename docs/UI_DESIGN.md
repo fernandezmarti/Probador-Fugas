@@ -2,12 +2,16 @@
 
 ## Variante experimental de banco
 
-El inicio explícito con `--bench` utiliza la cabecera **BANCO REAL · EXPERIMENTAL**
-y dos tarjetas de modelo. Preparación sustituye el escenario simulado por
+La navegación por familia y modelo es común a ambos modos. Al elegir BA-A-SEMI
+o BA-006-SEMI en Raspberry Pi, la cabecera indica **BANCO REAL** desde
+Preparación hasta Resultado. Preparación sustituye el escenario simulado por
 controles táctiles para el tiempo de comparación. El botón **Iniciar ensayo físico**
 activa el ciclo. La barra de estado muestra la etapa y P1 en vivo. La inspección
 es demo. Resultado separa la caída medida del estado visual e identifica el CSV.
-Las reglas de simulación siguientes describen el arranque predeterminado.
+Los modelos simulados se identifican con **SIMULACIÓN**.
+El resultado físico completo presenta «¿Fugó?» con las opciones «Sí»,
+«No» y «Sin etiqueta». Ninguna está preseleccionada. Las acciones de
+navegación se habilitan al guardar u omitir la respuesta.
 
 Estado: propuesta inicial para implementar en simulación. Complementa AGENTS.md; no define protocolos físicos ni criterios de liberación.
 

@@ -237,6 +237,7 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
         assert float(rows[-1]["since_close_s"]) >= max(20, second + 1)
         assert float(rows[-1]["comparison_s"]) == second
         assert float(rows[-1]["drop_cmh2o"]) == 0
+        assert all(r["leak_observed"] == "" for r in rows)
         assert int(rows[-1]["initial_samples"]) == int(rows[-1]["final_samples"]) == 100
         assert all(not r["drop_cmh2o"] for r in rows[:-1])
     if step == "controlled" and not cancel:

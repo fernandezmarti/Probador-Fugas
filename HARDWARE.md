@@ -170,9 +170,7 @@ del proceso no cubre un bloqueo del sistema operativo ni una pérdida de energí
 El registrador independiente `scripts/record_pressure.py` usa la configuración
 de prueba de un sensor y guarda las lecturas en CSV para analizar el banco.
 
-El controlador de aplicación recibe la fuente de muestras por constructor y el arranque habitual usa el simulador. Los futuros adaptadores GPIO y SPI se integrarán detrás del controlador, con el mapa de pines aprobado en una configuración revisada junto con el esquema. Las operaciones bloqueantes se ejecutarán en un worker y publicarán resultados mediante señales. El flujo físico requiere un ciclo de vida explícito para inicio, muestreo, fallo y cancelación antes de conectarlo a la GUI.
-
-La aplicación ejecuta la simulación con `python -m leak_tester`. La variante
-`--bench` en Raspberry Pi OS utiliza el mismo cableado, controlador y
+En Raspberry Pi OS el menú de Sondas selecciona el banco para BA-A-SEMI y
+BA-006-SEMI. El ensayo usa el mismo cableado, controlador y
 perfiles de `--probe`. El proceso de medición reserva SPI y GPIO únicamente
 al iniciar el ensayo. Queda pendiente comprobar la integración sobre la Pi.

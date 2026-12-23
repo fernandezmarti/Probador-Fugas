@@ -3,6 +3,14 @@
 ## Objetivo y alcance
 Desarrollar un dispositivo de prueba de fugas para sondas, sensores y equipos. El objetivo inicial es una GUI funcional en simulación; no implementar control físico ni protocolos reales hasta contar con especificaciones aprobadas.
 
+## Informe del proyecto
+- Mantener un documento Word editable en `informe/Informe_Probador_de_Fugas.docx`. La carpeta es local y queda fuera de Git. Conservar las correcciones del autor al actualizarlo.
+- Escribir en español para una persona que conoce el proyecto por primera vez. Explicar el objetivo, el alcance, los componentes del banco, el recorrido del aire, el funcionamiento del software y el significado de las siglas, variables y unidades. Omitir toda referencia a la animación.
+- Presentar la evolución del proyecto. Para cada decisión relevante, explicar el problema observado, las alternativas evaluadas, la evidencia disponible y el motivo de la elección. Distinguir las configuraciones históricas de los parámetros vigentes por modelo.
+- Incluir una guía de instalación y uso reproducible desde cero. Cubrir la simulación y el banco físico, la selección del modelo, la preparación, la ejecución, la cancelación, la inspección visual, la interpretación del resultado y la localización y el etiquetado de los CSV.
+- Incorporar esquemas, capturas y gráficos legibles con unidades, leyendas y referencias a los archivos de origen. Identificar los datos simulados, los cálculos retrospectivos y las observaciones del operador. No atribuir resultados físicos a perfiles sin ensayos registrados.
+- Indicar la fecha y versión del software, las pruebas realizadas, sus limitaciones y las validaciones pendientes. Al cambiar el banco, los perfiles, el flujo de uso o los resultados, revisar las secciones afectadas y verificar la paginación, las tablas y las imágenes en Word.
+
 ## Hardware y restricciones
 - Raspberry Pi 3 Model B, 1 GB RAM, Raspberry Pi OS; versión y arquitectura a verificar en destino.
 - Pantalla táctil capacitiva de 7 pulgadas, resolución 1024 × 600.

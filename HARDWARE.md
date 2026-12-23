@@ -33,12 +33,13 @@ El montaje tiene un sensor por rama. Si los cuatro comparten SPI0, definir cómo
 
 ## TBD62083APG (DIP-18)
 
-La tabla recoge los GPIO del montaje probado para V1 a V4 y el motor.
+La tabla recoge los GPIO configurados en ambos modos físicos. El cambio
+de V1 y V2 a BCM 22 y 23 está pendiente de verificación en el banco.
 
 | Canal | Entrada (pin) | Salida (pin) | Carga | GPIO BCM | Pin físico Pi |
 | --- | --- | --- | --- | ---: | ---: |
-| 1 | I1 (1) | O1 (18) | Válvula 1 | 2 | 3 |
-| 2 | I2 (2) | O2 (17) | Válvula 2 | 3 | 5 |
+| 1 | I1 (1) | O1 (18) | Válvula 1 | 22 | 15 |
+| 2 | I2 (2) | O2 (17) | Válvula 2 | 23 | 16 |
 | 3 | I3 (3) | O3 (16) | Válvula 3 | 4 | 7 |
 | 4 | I4 (4) | O4 (15) | Válvula 4 | 17 | 11 |
 | 5 | I5 (5) | O5 (14) | Motor (canal según el dibujo) | 27 | 13 |
@@ -150,7 +151,7 @@ El venteo atmosférico no genera vacío. La necesidad de una bomba de vacío dep
 
 - Confirmar que el motor usa el canal I5/O5 y el tipo normalmente abierto o cerrado de cada válvula.
 - Medir corriente de arranque, régimen y bloqueo del motor y corriente de las bobinas. Si se ensaya con 5 V, medir la tensión en cada carga con el driver y comprobar arranque, accionamiento y temperatura. Dimensionar fuente, cableado, desacoplo y protecciones con esos resultados.
-- Completar selecciones SPI y verificar el comportamiento de las salidas durante arranque, reinicio y pérdida de energía, en particular V1 y V2 en BCM 2 y 3 por sus resistencias pull-up de I²C. Definir despresurización y protecciones independientes, incluido el comportamiento ante fallo de sensor, timeout y watchdog.
+- Completar selecciones SPI y comprobar que la pantalla y otros periféricos dejan libres BCM 22 y 23. Verificar las salidas durante arranque, liberación de GPIO tras confirmar C, reinicio y pérdida de energía. Definir despresurización y protecciones independientes, incluido el comportamiento ante fallo de sensor, timeout y watchdog.
 - Definir escala y calibración de presión, límites y secuencias por modelo. Registrar los datos del ensayo físico en perfiles propios y versionados.
 
 ## Integración en el repositorio

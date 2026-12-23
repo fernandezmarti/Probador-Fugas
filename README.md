@@ -168,6 +168,12 @@ python3 scripts/identify_plant.py --passive p1-pasivo.csv
 
 ## Ensayos experimentales supervisados
 
+**Cambio de cableado para ambos modos físicos.** Con la Raspberry Pi y los
+actuadores sin alimentación, mover V1 del pin físico 3 al 15 (BCM 22) y
+V2 del 5 al 16 (BCM 23). Mantener los canales I1 e I2 del driver.
+Verificar las salidas con la fuente de actuadores desconectada, también
+al arrancar y después de confirmar C. Ver el [mapa completo](HARDWARE.md).
+
 Esta categoría incluye el registro pasivo de P1, el ciclo con V1 y la
 identificación de planta. No requiere un protocolo de producción.
 Los CSV experimentales se usan para estudiar el comportamiento

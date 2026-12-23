@@ -239,7 +239,7 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
             return stack.enter_context(DigitalOutputDevice(pin, active_high=True, initial_value=False))
 
         pump = device(27)
-        valves = [device(pin) for pin in (2, 3, 4, 17)]
+        valves = [device(pin) for pin in (22, 23, 4, 17)]
         _, raw, pressure = decode_pressure(read())
         if pressure is None or not RAW_MIN <= raw <= RAW_MAX or pressure >= 35:
             raise RuntimeError("Verificar P1. Arranque inhibido")

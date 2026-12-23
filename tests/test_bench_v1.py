@@ -96,10 +96,11 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
     def answer(prompt: str) -> str:
         value = next(answers)
         if value.upper() == "I":
-            assert state == dict.fromkeys([27, 2, 3, 4, 17], False)
+            assert list(state) == [27, 22, 23, 4, 17]
+            assert not any(state.values())
         if value.upper() == "C":
             assert not state[27]
-            assert all(state[pin] == cancel for pin in (2, 3, 4, 17))
+            assert all(state[pin] == cancel for pin in (22, 23, 4, 17))
         return value
 
     def device(pin: int, active_high: bool, initial_value: bool) -> nullcontext:
@@ -110,7 +111,7 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
 
     def transfer(data: list[int]) -> bytes:
         if state[27]:
-            assert state[2]
+            assert state[22] and not state[23]
             if cancel:
                 raise KeyboardInterrupt
             return b"\x26\x00"

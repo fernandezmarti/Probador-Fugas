@@ -72,3 +72,11 @@ llenado se mantiene entre pulsos. Sin esa opción se conserva el ciclo continuo.
 Se admite una pausa anticipada por una sola muestra durante el pulso.
 El corte instantáneo de 80 cmH₂O tiene prioridad incluso si la lectura cruza
 ambos umbrales a la vez.
+
+En el ensayo 20 hubo dos lecturas separadas por 0,50 ms al pasar de
+llenado a registro. La segunda devolvió estado 2. En los ensayos 120, 121
+y 122 apareció el mismo estado en la primera lectura de llenado tras
+reabrir V1, a 0,263, 0,175 y 0,154 ms de la anterior. Se conserva el período
+nominal de 10 ms al cambiar de fase y se completa la espera de apertura
+con la bomba apagada. El significado del estado 2 sigue pendiente de
+confirmación para la referencia completa de P1.

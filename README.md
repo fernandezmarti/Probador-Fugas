@@ -286,7 +286,11 @@ cierre. El CSV distingue el tiempo total y el transcurrido desde esa orden.
   El CSV guarda la consigna de llenado en `pump_pwm_percent` y la frecuencia
   solicitada en `pump_pwm_hz` (vacía para salida continua), incluso en las
   filas de registro posterior con la bomba apagada.
-  La bomba espera al menos 20 ms desde el fin de la orden de abrir V1.
+  El controlador físico comprueba P1 durante al menos 20 ms tras abrir V1.
+  Antes de encender la bomba espera hasta completar 10 ms desde la última
+  lectura de apertura (unos 30 ms desde V1 con los ajustes predeterminados).
+  También espacia las lecturas al pasar a pausa o registro. Los errores de
+  P1 indican la fase, el estado (`status`) y el conteo crudo (`raw`).
   Con `--opening-ms` se puede ampliar la espera. Durante ese intervalo se
   comprueba P1 sin alimentar la ventana de control. Una lectura de 35 cmH₂O
   o más antes del arranque impide encender la bomba.

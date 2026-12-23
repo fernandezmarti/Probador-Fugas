@@ -181,11 +181,14 @@ def run_cycle(
 
     watchdog = Timer(duration, order, args=("apagar_bomba_timer", pump.off))
 
+    last_read = None
+
     def sample(phase: str) -> float:
-        nonlocal stop_reason
+        nonlocal stop_reason, last_read
         # Nunca esperar una nueva conversión con la bomba encendida.
         retries = 2 if retry_stale and phase in ("inicial", "apertura") else 0
         for attempt in range(retries + 1):
+            last_read = time.monotonic()
             status, raw, pressure = decode_pressure(read())
             now = time.monotonic()
             median3 = None
@@ -204,7 +207,7 @@ def run_cycle(
                 break
             time.sleep(RETRY_INTERVAL_S)
         if pressure is None or not RAW_MIN <= raw <= RAW_MAX:
-            raise RuntimeError("Lectura P1 inválida")
+            raise RuntimeError(f"Lectura P1 inválida en {phase} (status={status}, raw={raw})")
         if pressure >= limit:
             if closed is None:
                 stop_reason = "sobrepresion"
@@ -229,6 +232,8 @@ def run_cycle(
             if sample("apertura" if until is None else "reapertura") >= profile.target_cmh2o:
                 raise RuntimeError("Presión residual al abrir V1")
             if time.monotonic() >= ready:
+                # Separar la última lectura de apertura de la primera de llenado.
+                wait_next(last_read, until)
                 break
 
     try:
@@ -250,6 +255,8 @@ def run_cycle(
             if tick < deadline:
                 if pauses and resting_since is None and tick >= pump_started + pauses.pulse_ms / 1000:
                     resting_since = pause_pump("pausar_bomba")
+                    wait_next(last_read, deadline)
+                    continue
                 phase = "llenado"
                 if pauses and resting_since is not None:
                     phase = "reposo" if tick >= resting_since + pauses.settle_ms / 1000 else "pausa"
@@ -295,6 +302,7 @@ def run_cycle(
         watchdog.cancel()
         closed = resting_since if resting_since is not None else order("cerrar_v1", valves[0].off)
         record_start = time.monotonic()
+        wait_next(last_read)
         while True:
             tick = time.monotonic()
             sample("registro")
@@ -401,9 +409,12 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
                 27, active_high=True, initial_value=0, frequency=PWM_FREQUENCY_HZ))
             pump = PwmPump(pin, percent)
         valves = [device(pin) for pin in (22, 23, 4, 17)]
-        _, raw, pressure = decode_pressure(read())
-        if pressure is None or not RAW_MIN <= raw <= RAW_MAX or pressure >= profile.target_cmh2o:
-            raise RuntimeError("Verificar P1. Arranque inhibido")
+        precheck = time.monotonic()
+        status, raw, pressure = decode_pressure(read())
+        if pressure is None or not RAW_MIN <= raw <= RAW_MAX:
+            raise RuntimeError(f"Lectura P1 inválida antes del ciclo (status={status}, raw={raw})")
+        if pressure >= profile.target_cmh2o:
+            raise RuntimeError(f"P1 inicial de {pressure:.2f} cmH₂O alcanza el objetivo. Arranque inhibido")
         file = stack.enter_context(output.open("x", newline="", encoding="utf-8"))
         previous = signal.signal(signal.SIGTERM, interrupt)
         stack.callback(signal.signal, signal.SIGTERM, previous)
@@ -415,6 +426,7 @@ def supervised_cycle(output: Path, opening_ms: float, retry_stale: bool, *,
                 if input("Con el banco verificado y alimentado, iniciá con I + Enter: ").strip().upper() != "I":
                     return 2
             print("Ciclo en curso. Ctrl+C solicita cancelación.", flush=True)
+            wait_next(precheck)
             run_cycle(pump, valves, read, file, opening_ms=opening_ms, retry_stale=retry_stale,
                       product=product, identification=identification, custom=custom, pauses=pauses)
             print(f"Registro completo: {output}. La carga puede seguir presurizada.")

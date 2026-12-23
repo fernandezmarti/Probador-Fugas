@@ -139,7 +139,12 @@ def test_supervised_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: 
         def off(self) -> None:
             state[27] = 0
 
+    conversions = []
+
     def transfer(data: list[int]) -> bytes:
+        if conversions:
+            assert clock - conversions[-1] >= .010 - 1e-9
+        conversions.append(clock)
         if step == "paused" and not state[22] and clock > .06 and not state[27]:
             return b"\x23\x00"
         if state[27]:
@@ -233,7 +238,7 @@ def test_pause_control(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
 
     monkeypatch.setattr(run_bench_v1, "time", SimpleNamespace(monotonic=lambda: clock, sleep=sleep))
     v1 = SimpleNamespace(on=lambda: valve(True), off=lambda: valve(False))
-    pulse = 200 if scenario == "held" else 30
+    pulse = 200 if scenario == "held" else 33
     error = {"peak": RuntimeError, "jump": RuntimeError, "invalid": RuntimeError,
              "reopen": RuntimeError, "timeout": TimeoutError}.get(scenario)
     trigger = 65 if scenario in ("trigger", "jump") else None
@@ -243,6 +248,8 @@ def test_pause_control(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
     assert not running
     rows = list(csv.DictReader(StringIO(output.getvalue())))
     assert all(r["mode"] == "PAUSAS_P1" for r in rows)
+    stamps = [float(r["elapsed_s"]) for r in rows if r["status"]]
+    assert all(b - a >= .010 - 1e-9 for a, b in zip(stamps, stamps[1:]))
     if error:
         assert opened
         if scenario == "timeout":
@@ -266,7 +273,7 @@ def test_pause_control(monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
     assert sum(r["command"] == "cerrar_v1" for r in rows) == starts + 1
     first = next(r for r in rows if r["command"] == "encender_bomba")
     assert float(pauses[0]["elapsed_s"]) - float(first["command_end_s"]) == pytest.approx(
-        {"held": .05, "trigger": 0}.get(scenario, .03))
+        {"held": .05, "trigger": 0}.get(scenario, .033))
     assert float(rows[-1]["since_close_s"]) >= 20
 
 
@@ -363,6 +370,8 @@ def test_opening_and_logging(monkeypatch: pytest.MonkeyPatch, scenario: str) -> 
         assert rows[-1]["phase"] == "interrumpido"
         assert sum(r["phase"] == "llenado" for r in rows) == 5
         assert ("Sobrepresión" if scenario == "peak" else "inválida") in rows[-1]["error"]
+        if scenario == "during":
+            assert "llenado (status=2, raw=8192)" in rows[-1]["error"]
         return
     fill = [r for r in rows if r["phase"] == "llenado"]
     register = [r for r in rows if r["phase"] == "registro"]
@@ -397,7 +406,7 @@ def test_peak_at_limit_during_delay(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(RuntimeError, match="Sobrepresión"):
         run_bench_v1.run_cycle(SimpleNamespace(on=start, off=stop), [valve]*4, lambda: [], output)
     assert not running
-    assert clock == pytest.approx(.020)
+    assert clock == pytest.approx(.030)
 
 
 def test_fill_counts_from_start_and_resets(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -429,7 +438,7 @@ def test_fill_counts_from_start_and_resets(monkeypatch: pytest.MonkeyPatch) -> N
     commands = {r["command"]: r for r in rows if r["command"]}
     opened = float(commands["abrir_v1"]["command_end_s"])
     delay = float(commands["encender_bomba"]["elapsed_s"]) - opened
-    assert .020 <= delay < .031
+    assert delay == pytest.approx(.030)
     fill = [r for r in rows if r["phase"] == "llenado"]
     assert [float(r["since_pump_on_s"]) for r in fill] == pytest.approx(
         [.001 + i * .010 for i in range(12)])

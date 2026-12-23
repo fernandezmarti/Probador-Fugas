@@ -107,7 +107,7 @@ def test_step_controller(monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
     assert all(r["mode"] == "ESCALON_P1" and not r["median3_cmh2o"] for r in rows)
     on = next(r for r in rows if r["command"] == "encender_bomba")
     off = next(r for r in rows if r["command"] == "apagar_bomba" and r["stop_reason"])
-    assert float(on["elapsed_s"]) == pytest.approx(.020)
+    assert float(on["elapsed_s"]) == pytest.approx(.030)
     elapsed = float(off["elapsed_s"]) - float(on["elapsed_s"])
     if fault:
         assert elapsed == pytest.approx(0)

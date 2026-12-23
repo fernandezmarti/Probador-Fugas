@@ -85,14 +85,18 @@ def test_scan_replacement(qtbot, window):
 
 
 def test_optional_scan_and_release(qtbot, window):
-    start(qtbot, window, "Equipos", barcode="(10)007(21)abc")
+    start(qtbot, window, "Equipos", barcode="01077309080212981026-0931126121817291218")
     session = window.controller.session
-    assert session.data_matrix.lot == "007"
+    assert session.data_matrix.lot == "26-093"
+    assert session.data_matrix.fields == (
+        ("01", "07730908021298"), ("10", "26-093"), ("11", "261218"), ("17", "291218")
+    )
     session.release_scan()
     assert session.data_matrix is None
     assert window.controller.active
     advance(window, TOTAL_MS)
-    assert "007" in window.details.text()
+    assert "26-093" in window.details.text()
+    assert "07730908021298" not in window.details.text()
     click(qtbot, window.result, "Nuevo ensayo")
     click(qtbot, window.preparation, "Iniciar ensayo")
     assert window.controller.session.data_matrix is None

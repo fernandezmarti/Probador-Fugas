@@ -137,3 +137,7 @@ El escaneo es opcional. Cada ensayo comienza sin lectura heredada.
 Para evitar acumular datos en jornadas largas, descartar los campos al confirmar
 la futura escritura NFC. Mientras esté pendiente esa integración, liberarlos al
 finalizar, cancelar o fallar el ensayo, antes de incorporarlo al historial.
+
+El GM65 entregó una lectura sin paréntesis ni separador visible. Para el orden
+01, 10, 11, 17 se delimitan las fechas desde el final en lugar de buscar el
+primer 11, que podría ser parte del lote. Mantener los paréntesis como opción.

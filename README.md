@@ -25,7 +25,10 @@ dependencias, la GUI funciona sin conexión.
 Elegí una familia y, en Preparación, el escenario **Aprobado**,
 **Rechazado** o **Error**. El escaneo es opcional en simulación y banco. Para asociar
 un lote a una prueba, escaneá el Data Matrix en Preparación con un lector en modo teclado (HID)
-configurado para enviar los paréntesis y un Enter final. En simulación podés
+configurado para enviar un Enter final. El GM65 puede enviar
+`01077309080212981026-0931126121817291218` sin paréntesis. En ese formato
+se espera el orden 01, 10, 11, 17 y se muestra **26-093**.
+También se admiten campos con paréntesis. En simulación podés
 escribir `(01)00123(10)L007(21)009` y pulsar Enter. Solo verás el lote L007.
 Se exige un único campo (10) y todos los valores deben tener contenido.
 Si hay un error, volvé a escanear o tocá **Borrar lote** para continuar sin código.

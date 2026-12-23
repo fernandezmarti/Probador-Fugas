@@ -21,6 +21,9 @@ El JSON empaquetado se regenera desde la fuente Markdown y se valida
 antes de habilitar el inicio. Los resultados automáticos y visuales se
 conservan en memoria con el identificador de sesión y la versión de la lista.
 Preparación recibe el Data Matrix en modo teclado y lo valida con Enter.
+El formato compacto admite 01 (14 dígitos), 10 (lote), 11 y 17 (6 dígitos
+cada uno), con prefijo ]d2 y separador GS después del lote opcionales.
+Las demás secuencias requieren identificadores entre paréntesis.
 El escaneo es opcional y vale para una sola prueba. Session.data_matrix.fields
 conserva los pares en orden como texto durante el ensayo. La futura escritura
 NFC deberá llamar a Session.release_scan() al confirmarse. Por ahora, al cerrar
